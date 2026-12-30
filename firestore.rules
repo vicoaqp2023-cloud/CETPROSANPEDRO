@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // PORTAL CETPRO: reglas exclusivas del nuevo proyecto.
+    function cetproWebAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/cetpro_web_admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/cetpro_web_admins/$(request.auth.uid)).data.active == true;
+    }
+    function cetproWebUrl(value) {
+      return value is string && value.size() <= 2048
+        && value.matches('https://[^ ]+');
+    }
+    function cetproWebMedia(m) {
+      return m is map
+        && m.keys().hasOnly(['logo', 'hero', 'tech', 'textil', 'belleza'])
+        && (!('logo' in m) || cetproWebUrl(m.logo))
+        && (!('hero' in m) || cetproWebUrl(m.hero))
+        && (!('tech' in m) || cetproWebUrl(m.tech))
+        && (!('textil' in m) || cetproWebUrl(m.textil))
+        && (!('belleza' in m) || cetproWebUrl(m.belleza));
+    }
+    function cetproWebValidContent() {
+      return request.resource.data.keys().hasOnly(['fields', 'media', 'updatedAt'])
+        && request.resource.data.fields is map
+        && request.resource.data.fields.keys().hasOnly([
+          'brand_main', 'brand_secondary', 'brand_tag', 'top_location', 'top_description',
+          'top_code', 'page_title', 'page_description', 'institution_name', 'hero_overline',
+          'hero_title1', 'hero_title2', 'hero_title3', 'hero_desc', 'hero_caption',
+          'hero_caption_desc', 'hero_badge1', 'hero_badge2', 'hero_benefit1', 'hero_benefit2',
+          'program_overline', 'program_heading', 'program_highlight', 'program_intro', 'program_tech_label',
+          'program_tech_title', 'program_tech_card', 'program_tech_type', 'program_tech_description', 'program_tech_skills',
+          'program_textil_label', 'program_textil_title', 'program_textil_card', 'program_textil_type', 'program_textil_description',
+          'program_textil_skills', 'program_belleza_label', 'program_belleza_title', 'program_belleza_card', 'program_belleza_type',
+          'program_belleza_description', 'program_belleza_skills', 'about_overline', 'about_heading', 'about_highlight',
+          'about_description', 'value1_title', 'value1_desc', 'value2_title', 'value2_desc',
+          'value3_title', 'value3_desc', 'aula_overline', 'aula_heading', 'aula_highlight',
+          'aula_intro', 'aula_tag', 'course_ia_title', 'course_ia_desc', 'course_ia_1_title',
+          'course_ia_1_body', 'course_ia_2_title', 'course_ia_2_body', 'course_ia_3_title', 'course_ia_3_body',
+          'course_web_title', 'course_web_desc', 'course_web_1_title', 'course_web_1_body', 'course_web_2_title',
+          'course_web_2_body', 'course_web_3_title', 'course_web_3_body', 'course_negocio_title', 'course_negocio_desc',
+          'course_negocio_1_title', 'course_negocio_1_body', 'course_negocio_2_title', 'course_negocio_2_body', 'course_negocio_3_title',
+          'course_negocio_3_body', 'admission_overline', 'admission_title', 'admission_desc', 'admission_cta',
+          'footer_description', 'footer_location', 'footer_code', 'footer_copyright', 'footer_note',
+          'contact_email', 'contact_phone', 'contact_whatsapp'
+        ])
+        && cetproWebMedia(request.resource.data.media)
+        && request.resource.data.updatedAt == request.time;
+    }
+    match /cetpro_web/principal {
+      // El sitio público necesita leer exclusivamente el documento de contenido.
+      allow get: if true;
+      allow create, update: if cetproWebAdmin() && cetproWebValidContent();
+      allow list, delete: if false;
+    }
+    match /cetpro_web_admins/{uid} {
+      // Los administradores se asignan manualmente desde Firebase Console.
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Cierre por defecto: los datos de alumnos y otras colecciones privadas
+    // quedan inaccesibles desde el cliente hasta definir sus permisos específicos.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

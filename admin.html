@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Administración | CETPRO San Pedro</title>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="admin-header"><div class="header-inner"><a class="admin-brand" href="index.html"><span class="brand-icon">SP</span><span><strong>CETPRO SAN PEDRO</strong><small>Administración del sitio web</small></span></a><div class="header-actions"><a href="index.html" target="_blank" rel="noopener">Ver página pública</a><button class="button secondary" id="signOut" hidden>Cerrar sesión</button></div></div></header>
+<main class="container">
+<section id="loadingPanel" class="card center"><h1>Conectando…</h1><p>Preparando el panel de administración.</p></section>
+<section id="loginPanel" class="login card" hidden>
+<div class="eyebrow">ACCESO RESTRINGIDO</div><h1>Iniciar sesión</h1><p>Ingresa con una cuenta autorizada del CETPRO.</p>
+<form id="loginForm"><label for="email">Correo electrónico</label><input required id="email" type="email" autocomplete="username" placeholder="correo@ejemplo.com"><label for="password">Contraseña</label><input required id="password" type="password" autocomplete="current-password"><button class="button primary block" type="submit" id="loginBtn">Iniciar sesión</button></form>
+<p class="error" id="loginError" role="alert"></p><p class="small">El acceso se controla mediante Firebase Authentication y la colección cetpro_web_admins.</p></section>
+<section id="deniedPanel" class="login card" hidden><h1>Acceso no autorizado</h1><p id="deniedMessage">Esta cuenta no tiene permisos para administrar el sitio.</p><button id="retrySession" class="button secondary">Cerrar sesión e intentar otra cuenta</button></section>
+<section id="editor" hidden>
+<div class="page-heading"><div><div class="eyebrow">GESTIÓN DE CONTENIDOS</div><h1>Administra tu página</h1><p>Actualiza la identidad, imágenes y textos sin editar código.</p></div><div class="status-pill" id="modePill">Modo local</div></div>
+<div id="modeAlert" class="notice" hidden><strong>Modo de demostración local</strong><p>Firebase aún no está configurado. Puedes editar y probar cambios en este navegador, pero no se publicarán para otras personas. Revisa README.md para habilitar el acceso seguro y la sincronización real.</p></div>
+<div class="layout">
+<aside class="sidebar card"><div class="sidebar-title">CONTENIDO</div><button class="nav-item active" data-section="media">Logo e imágenes</button><div id="navGroups"></div><div class="sidebar-note">Los cambios se aplican al guardar.</div></aside>
+<div class="workspace">
+<div class="card editor-card">
+ <div class="editor-head"><div><h2 id="sectionTitle">Logo e imágenes</h2><p id="sectionDescription">Pega las direcciones HTTPS del logo, la portada y las fotografías.</p></div><button id="restoreSection" class="button secondary">Restaurar sección</button></div>
+ <div id="contentPane"></div>
+</div>
+<div class="savebar"><div><strong id="dirtyLabel">Sin cambios pendientes</strong><small id="saveDetails">Edita una sección y guarda tus cambios.</small></div><button class="button secondary" id="discard">Descartar cambios</button><button class="button primary" id="saveBtn">Guardar cambios</button></div>
+<div id="saveStatus" class="feedback" role="status" aria-live="polite"></div>
+</div>
+</div>
+</section>
+</main>
+<footer>Panel de administración del CETPRO San Pedro de Aplao</footer>
+<script src="firebase-config.js"></script><script src="cms-schema.js"></script><script src="cms-data.js"></script><script src="admin.js"></script>
+</body></html>

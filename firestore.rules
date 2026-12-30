@@ -59,6 +59,187 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    // CETPRO VIRTUAL: catálogo público, inscripciones y progreso privados.
+    function lmsSignedIn() { return request.auth != null; }
+    function lmsText(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function lmsOptionalUrl(v) {
+      return v is string && (v == '' || cetproWebUrl(v));
+    }
+    function lmsCoursePublished(cid) {
+      return get(/databases/$(database)/documents/cetpro_lms_courses/$(cid)).data.status == 'published';
+    }
+    function lmsEnrollmentId(cid) { return request.auth.uid + '__' + cid; }
+    function lmsActiveEnrollment(cid) {
+      let eid = lmsEnrollmentId(cid);
+      let enrollment = get(/databases/$(database)/documents/cetpro_lms_enrollments/$(eid)).data;
+      return lmsSignedIn() && enrollment.uid == request.auth.uid
+        && enrollment.courseId == cid && enrollment.status == 'active';
+    }
+    // Importes en céntimos de soles; los cursos antiguos sin precio son gratuitos.
+    function lmsValidPrice(d) {
+      return (!('priceCents' in d) && !('promoCents' in d) && !('promoStart' in d) && !('promoEnd' in d))
+        || (d.priceCents is int && d.priceCents >= 0 && d.priceCents <= 10000000
+          && ((d.promoCents == null && d.promoStart == null && d.promoEnd == null)
+            || (d.priceCents > 0 && d.promoCents is int && d.promoCents > 0
+              && d.promoCents < d.priceCents && d.promoStart is timestamp
+              && d.promoEnd is timestamp && d.promoStart < d.promoEnd)));
+    }
+    function lmsEffectivePrice(c) {
+      return !('priceCents' in c) ? 0
+        : ((c.promoCents is int && c.promoStart <= request.time && request.time < c.promoEnd)
+          ? c.promoCents : c.priceCents);
+    }
+    function lmsValidWallet(w) {
+      return w is map && w.keys().hasOnly(['enabled','number','holder'])
+        && w.enabled is bool && w.number is string && w.holder is string
+        && w.holder.size() <= 120
+        && (w.number == '' || w.number.matches('9[0-9]{8}'))
+        && ((w.enabled && w.number.matches('9[0-9]{8}') && lmsText(w.holder,120))
+          || (!w.enabled && w.number == '' && w.holder == ''));
+    }
+    match /cetpro_lms_config/payments {
+      // Únicamente número receptor y titular publicados expresamente por el administrador.
+      allow get: if true;
+      allow list, delete: if false;
+      allow create, update: if cetproWebAdmin()
+        && request.resource.data.keys().hasOnly(['yape','plin','updatedAt'])
+        && lmsValidWallet(request.resource.data.yape)
+        && lmsValidWallet(request.resource.data.plin)
+        && request.resource.data.updatedAt == request.time;
+    }
+    function lmsValidCourse() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['title','description','category','hours','level','status','imageUrl','updatedAt','priceCents','promoCents','promoStart','promoEnd'])
+        && lmsText(d.title,140) && lmsText(d.description,1200)
+        && d.category in ['Informática','Peluquería y barbería','Corte y ensamblaje','Emprendimiento','Otros']
+        && d.hours is int && d.hours >= 1 && d.hours <= 500
+        && d.level in ['Inicial','Intermedio','Avanzado']
+        && d.status in ['draft','published','archived']
+        && lmsOptionalUrl(d.imageUrl) && lmsValidPrice(d) && d.updatedAt == request.time;
+    }
+    function lmsValidLesson() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['module','order','title','body','videoUrl','materialUrl','updatedAt'])
+        && lmsText(d.module,100) && lmsText(d.title,160) && lmsText(d.body,18000)
+        && d.order is int && d.order >= 1 && d.order <= 10000
+        && lmsOptionalUrl(d.videoUrl) && lmsOptionalUrl(d.materialUrl)
+        && d.updatedAt == request.time;
+    }
+    match /cetpro_lms_courses/{cid} {
+      allow get, list: if cetproWebAdmin() || resource.data.status == 'published';
+      allow create: if cetproWebAdmin() && lmsValidCourse();
+      allow update: if cetproWebAdmin() && lmsValidCourse()
+        && (!('priceCents' in resource.data) || 'priceCents' in request.resource.data);
+      // Archivar en vez de eliminar evita perder la relación con inscripciones.
+      allow delete: if false;
+      match /lessons/{lid} {
+        allow get, list: if cetproWebAdmin() || (lmsSignedIn() && lmsCoursePublished(cid) && lmsActiveEnrollment(cid));
+        allow create, update: if cetproWebAdmin() && lmsValidLesson();
+        allow delete: if cetproWebAdmin();
+      }
+    }
+    function lmsWalletMatches(d) {
+      let wallets = get(/databases/$(database)/documents/cetpro_lms_config/payments).data;
+      let w = d.method == 'yape' ? wallets.yape : wallets.plin;
+      return d.method in ['yape','plin'] && w.enabled == true
+        && d.recipient == w.number && d.recipientName == w.holder;
+    }
+    function lmsValidEnrollment(eid) {
+      let d = request.resource.data;
+      let c = get(/databases/$(database)/documents/cetpro_lms_courses/$(d.courseId)).data;
+      return d.uid == request.auth.uid
+        && lmsText(d.courseId,120) && d.courseId.matches('[A-Za-z0-9_-]+')
+        && eid == lmsEnrollmentId(d.courseId)
+        && lmsText(d.name,100) && lmsText(d.email,320)
+        && d.email == request.auth.token.email && request.auth.token.email_verified == true
+        && d.createdAt == request.time && c.status == 'published'
+        && ((lmsEffectivePrice(c) == 0 && d.status == 'active'
+            && d.keys().hasOnly(['uid','courseId','name','email','status','createdAt']))
+          || (lmsEffectivePrice(c) > 0 && d.status == 'awaiting'
+            && d.keys().hasOnly(['uid','courseId','name','email','status','createdAt','amountCents','method','recipient','recipientName'])
+            && d.amountCents is int && d.amountCents == lmsEffectivePrice(c)
+            && lmsWalletMatches(d)));
+    }
+    function lmsStudentUpdate(eid) {
+      let old = resource.data;
+      let d = request.resource.data;
+      return lmsSignedIn() && old.uid == request.auth.uid && d.uid == old.uid
+        && d.courseId == old.courseId && request.auth.token.email_verified == true
+        && ((old.status in ['rejected','canceled'] && lmsValidEnrollment(eid))
+          || (old.status == 'awaiting' && d.status == 'pending'
+            && d.diff(old).affectedKeys().hasOnly(['status','operation','submittedAt'])
+            && d.operation is string && d.operation.matches('[A-Z0-9-]{4,40}')
+            && d.submittedAt == request.time && lmsCoursePublished(old.courseId))
+          || (old.status == 'awaiting' && d.status == 'canceled'
+            && d.diff(old).affectedKeys().hasOnly(['status','canceledAt'])
+            && d.canceledAt == request.time));
+    }
+    function lmsPaymentKey(e) { return e.method + '__' + e.recipient + '__' + e.operation; }
+    function lmsApprovePayment(eid) {
+      let old = resource.data;
+      let d = request.resource.data;
+      let key = lmsPaymentKey(old);
+      return old.status == 'pending' && d.status == 'active'
+        && d.diff(old).affectedKeys().hasOnly(['status','verifiedAt','verifiedBy'])
+        && d.verifiedAt == request.time && d.verifiedBy == request.auth.uid
+        && lmsCoursePublished(old.courseId)
+        && !exists(/databases/$(database)/documents/cetpro_lms_payment_refs/$(key))
+        && getAfter(/databases/$(database)/documents/cetpro_lms_payment_refs/$(key)).data.enrollmentId == eid;
+    }
+    function lmsAdminEnrollmentUpdate(eid) {
+      let old = resource.data;
+      let d = request.resource.data;
+      return ((old.status in ['active','revoked'] && d.status in ['active','revoked']
+            && d.diff(old).affectedKeys().hasOnly(['status']))
+        || (old.status == 'pending' && lmsApprovePayment(eid))
+        || (old.status in ['awaiting','pending'] && d.status == 'rejected'
+          && d.diff(old).affectedKeys().hasOnly(['status','rejectedAt','rejectedBy','reason'])
+          && d.rejectedAt == request.time && d.rejectedBy == request.auth.uid && lmsText(d.reason,300)));
+    }
+    // Una operación de una billetera y receptor solo puede activar una inscripción.
+    // El comprobante de uso y la activación deben guardarse en el mismo batch.
+    function lmsPaymentClaimValid(key) {
+      let d = request.resource.data;
+      let before = get(/databases/$(database)/documents/cetpro_lms_enrollments/$(d.enrollmentId)).data;
+      let after = getAfter(/databases/$(database)/documents/cetpro_lms_enrollments/$(d.enrollmentId)).data;
+      return d.keys().hasOnly(['enrollmentId','verifiedAt','verifiedBy'])
+        && before.status == 'pending' && after.status == 'active'
+        && key == lmsPaymentKey(before)
+        && d.verifiedAt == request.time && d.verifiedBy == request.auth.uid
+        && after.verifiedAt == request.time && after.verifiedBy == request.auth.uid;
+    }
+    match /cetpro_lms_payment_refs/{key} {
+      allow get, list: if cetproWebAdmin();
+      allow create: if cetproWebAdmin() && lmsPaymentClaimValid(key);
+      allow update, delete: if false;
+    }
+    function lmsParentEnrollment(eid) {
+      return get(/databases/$(database)/documents/cetpro_lms_enrollments/$(eid)).data;
+    }
+    function lmsOwnEnrollment(eid) {
+      return lmsSignedIn() && lmsParentEnrollment(eid).uid == request.auth.uid;
+    }
+    function lmsCanMark(eid, lid) {
+      let e = lmsParentEnrollment(eid);
+      return lmsSignedIn() && e.uid == request.auth.uid
+        && e.status == 'active' && lmsCoursePublished(e.courseId)
+        && exists(/databases/$(database)/documents/cetpro_lms_courses/$(e.courseId)/lessons/$(lid));
+    }
+    match /cetpro_lms_enrollments/{eid} {
+      allow get, list: if cetproWebAdmin() || (lmsSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if lmsSignedIn() && lmsValidEnrollment(eid);
+      // El alumno reporta pagos, pero nunca activa sus cursos de pago.
+      allow update: if (cetproWebAdmin() && lmsAdminEnrollmentUpdate(eid)) || lmsStudentUpdate(eid);
+      allow delete: if false;
+      match /progress/{lid} {
+        allow get, list: if cetproWebAdmin() || lmsOwnEnrollment(eid);
+        allow create, update: if lmsCanMark(eid,lid)
+          && request.resource.data.keys().hasOnly(['completedAt'])
+          && request.resource.data.completedAt == request.time;
+        allow delete: if lmsCanMark(eid,lid);
+      }
+    }
+
     // Cierre por defecto: los datos de alumnos y otras colecciones privadas
     // quedan inaccesibles desde el cliente hasta definir sus permisos específicos.
     match /{document=**} {

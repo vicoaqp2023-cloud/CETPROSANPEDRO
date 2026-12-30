@@ -10,3 +10,7 @@ html[data-theme=dark]{--ink:#e6edf4;--muted:#aebdca;--paper:#142b3d;--surface:#1
 #contactLinks a{overflow-wrap:anywhere}
 .cms-admin-link{opacity:.72}
 .cms-admin-link:hover{opacity:1}
+
+.lms-entry{display:flex;align-items:center;justify-content:space-between;gap:18px;background:#ffffff10;border:1px solid #ffffff32;border-radius:14px;padding:22px;margin:0 0 22px}.lms-entry h3{font-size:1.35rem;color:#fff;margin:0 0 6px}.lms-entry p{color:#d7e5ea;margin:0}.lms-entry .button{flex-shrink:0}@media(max-width:650px){.lms-entry{align-items:flex-start;flex-direction:column}}
+
+.lms-entry-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.lms-entry-actions .outline{border:1px solid #ffffff65;color:#fff}@media(max-width:650px){.lms-entry-actions{justify-content:flex-start}}

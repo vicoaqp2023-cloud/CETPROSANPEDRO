@@ -35,7 +35,7 @@ cetpro_web_admins/
     active: true    (boolean)
 ```
 
-El panel comprueba que la colección administrativa no se pueda leer sin autenticación. Los administradores se asignan desde Firebase Console, no desde el sitio público. No existe un formulario de registro abierto.
+El panel comprueba que la colección administrativa no se pueda leer sin autenticación. Los administradores se asignan desde Firebase Console, no desde el sitio público. El portal administrativo no permite crear administradores desde la web. El aula virtual sí ofrece registro público para las cuentas de estudiantes y personas externas.
 
 ## 4. Cambiar las imágenes
 
@@ -65,3 +65,74 @@ Referencias oficiales:
 - https://firebase.google.com/docs/firestore/security/rules-structure
 - https://firebase.google.com/docs/firestore/security/rules-conditions
 - https://vercel.com/docs/builds/configure-a-build
+
+## 7. CETPRO Virtual 1.0 — aula virtual
+
+**IMPORTANTE:** antes de usarla, publica el nuevo archivo completo firestore.rules únicamente en el proyecto **cetpro-san-pedro**. Conserva el respaldo de las reglas actuales. No modifica los documentos existentes; las reglas previas del portal y el permiso administrativo permanecen. La colección USUARIOS y las demás colecciones no previstas siguen privadas. No cambies las reglas de San Tarcisio.
+
+### Acceso y puesta en marcha
+
+- Portal institucional: /index.html
+- Aula virtual para estudiantes y público externo: /aula.html
+- Registro directo: /aula.html#registro
+- Gestión de cursos: /admin-cursos.html (mismo administrador de admin.html).
+- Agrega tu dominio Vercel a Authentication > Settings > Authorized domains. Habilita Email/Password. Configura y revisa también la plantilla de verificación de correo y recuperación de contraseña en Authentication.
+- En gestión de cursos, pulsa **Crear cursos de ejemplo**. Crea cuatro borradores (IA, HTML/CSS, Canva y Excel), con tres lecciones introductorias cada uno. No sobrescribe cursos si ya existen. Revisa y amplía los contenidos y las horas referenciales antes de publicar.
+- Crea o edita un curso: título, área, descripción, nivel, horas, imagen HTTPS (ImageKit recomendado). Guarda como borrador. Añade lecciones (módulo, orden, texto, video YouTube opcional, material HTTPS opcional). Vuelve a Información y cambia estado a Publicado.
+- Cualquier persona, sea estudiante matriculado en el CETPRO o visitante externo, puede pulsar Crear cuenta, ingresar nombre y apellidos, correo, contraseña y confirmación. Debe verificar su correo antes de inscribirse. La barra de verificación permite reenviar el enlace y comprobar su estado. La cuenta se crea en Firebase Authentication; al inscribirse se crea su registro privado de curso en Firestore. No otorga permisos administrativos ni matrícula académica oficial. Al inscribirse, puede leer las lecciones y marcar o desmarcar su progreso.
+- El administrador consulta los inscritos por curso y puede suspender/reactivar su acceso. Archivar un curso lo retira del catálogo y evita nuevas inscripciones y acceso a lecciones; mantiene las inscripciones y el progreso.
+- Desde la versión 1.2 hay cursos gratuitos y de pago con verificación manual en Yape o Plin. No hay cobro automático ni emisión de certificados. El progreso es auto-reportado y no una nota. Tampoco se han importado alumnos del Firebase anterior.
+
+### Colecciones nuevas
+
+- cetpro_lms_courses/{courseId}: metadatos públicos solo si status == published; borradores y archivados solo para admin.
+- cetpro_lms_courses/{courseId}/lessons/{lessonId}: contenido privado para administradores y estudiantes con inscripción activa de curso publicado.
+- cetpro_lms_enrollments/{uid}__{courseId}: inscripción privada; el estudiante solo inscribe su propia cuenta con correo verificado. El administrador puede cambiar únicamente el estado activo/suspendido.
+- cetpro_lms_enrollments/{uid}__{courseId}/progress/{lessonId}: lección completada. Solo el alumno inscrito puede modificarla. No contiene notas ni constancias.
+
+Los datos se escriben en Firebase exclusivamente; no hay un modo de demostración local en CETPRO Virtual. Las imágenes y materiales se alojan externamente; YouTube puede mostrar videos a través de enlaces directos con reproducción permitida. No añadas datos de estudiantes o contenidos confidenciales a URLs públicas. Antes de abrir registros al público configura las medidas contra abuso y consumo de cuota y revisa privacidad/consentimiento institucional. Prueba los permisos con dos cuentas de estudiante y una cuenta admin.
+
+### Despliegue de actualización
+Reemplaza los archivos del repositorio de GitHub con el contenido del ZIP (conservando assets). Vercel desplegará cuando se haga push. No es necesario cambiar la configuración de Firebase, el UID administrativo ni crear manualmente las nuevas colecciones. Se crearán cuando publiques un curso o un alumno se inscriba. La nueva versión no modifica las colecciones del proyecto anterior.
+
+## 8. Actualización 1.1 — registro abierto
+
+La versión 1.1 solo cambió la interfaz de registro. La versión 1.2 requiere las reglas nuevas de Firestore antes de configurar cursos de pago. Conserva el proyecto independiente, la lista de administradores y el contenido que ya tengas publicado.
+
+## 9. CETPRO Virtual 1.2 — precios, promociones y verificación de pagos
+
+### Primero, publicar las reglas nuevas
+
+Publica el archivo completo firestore.rules en **cetpro-san-pedro** (no en San Tarcisio). Guarda el respaldo anterior. Las reglas previas del portal institucional, el catálogo y los cursos gratuitos se conservan. No utilices las reglas 1.0 / 1.1 para cursos de pago. No se eliminan documentos ni se modifica el proyecto anterior.
+
+### Configurar la recepción
+
+1. En admin.html o admin-cursos.html entra a **Pagos** / **Pagos e inscripciones** (/admin-pagos.html).
+2. Habilita Yape o Plin, o ambos. Escribe el número receptor de 9 dígitos y el titular exacto que verá el participante. Guarda. Utiliza solamente números autorizados para recibir pagos institucionales. No escribas claves, PIN ni credenciales.
+3. En Administración de cursos, selecciona un curso, abre Información y en Precio e inscripción elige Gratuito o De pago. Introduce el precio normal en soles.
+4. Si quieres una promoción, activa la casilla y define el precio promocional menor al normal y fechas de inicio/fin (hora de Perú UTC-5). El inicio es inclusivo; el fin es exclusivo. El servidor comprueba la vigencia y los importes, guardados en céntimos.
+5. Guarda con estado Publicado después de agregar lecciones. Los cursos anteriores sin precio siguen siendo gratuitos; quienes ya tenían acceso activo lo conservan aunque cambie el precio del curso.
+
+### Flujo de estudiante
+
+- La cuenta debe estar verificada por correo. En el catálogo, el estudiante elige un curso.
+- Gratuito: inscripción directa, acceso activo.
+- De pago: elige un medio habilitado y genera una orden. Se guarda el precio vigente y el destinatario de la orden. La cotización tiene 24 horas; si transcurre el plazo sin pago debe cancelar y crear otra. Si ya pagó dentro del plazo, puede reportar después para que el administrador compruebe la fecha real del abono.
+- La página muestra importe, celular y titular. El pago se hace en la aplicación externa de Yape/Plin. El participante ingresa el número de operación de su comprobante, no contraseñas ni códigos de verificación.
+- Estado pendiente: sin acceso a lecciones. El administrador abre Gestión de pagos, selecciona Por verificar y coteja importe, destinatario, operación, fecha y abono real (en su aplicación de pago).
+- Solo si es correcto, marca la confirmación y pulsa Confirmar pago y activar acceso. La operación queda registrada junto a la activación en una escritura atómica; no puede reutilizarse con la misma billetera/receptor. Si no corresponde, observa la solicitud con un motivo. El participante consulta el estado desde Mis cursos; refresca al entrar.
+- Un pago observado no es una devolución. Si ya se recibió dinero, gestionar primero la situación con el participante. No archivar cursos mientras haya órdenes sin resolver. El historial de confirmaciones no descuenta devoluciones hechas fuera del sistema.
+
+### Datos y controles
+
+- cetpro_lms_courses: campos nuevos priceCents, promoCents, promoStart, promoEnd (precio en céntimos; timestamps). Los anuncios pueden cambiar sin perder los accesos ya autorizados.
+- cetpro_lms_config/payments: datos de cobro autorizados, exclusivamente número y titular de cada medio, de lectura pública; sin credenciales financieras. La escritura es administrativa.
+- cetpro_lms_enrollments: los cursos pagados registran amountCents, method, recipient, recipientName; estados awaiting (orden), pending (reportado), active (confirmado), rejected (observado), canceled (cancelado sin pagar), revoked (suspendido). La operación y la fecha de reporte son privadas; verificación manual con verifiedAt/verifiedBy.
+- cetpro_lms_payment_refs: uso único de operación, clave método + número receptor + código normalizado. Solo admin puede leer y crear mediante el batch de confirmación. No permite modificar o borrar confirmaciones desde el cliente.
+- El alumno no puede cambiar un pago reportado a activo, ni editar precio, receptor ni un reporte ya enviado. Los administradores identificados por cetpro_web_admins conservan el control. No hay acceso privado a lecciones hasta active.
+- La verificación de correo no valida pagos. Las operaciones repetidas o con formato alternativo deben contrastarse con los abonos reales. No se consulta automáticamente la billetera ni se procesa dinero en la web.
+- Por seguridad, prueba las reglas con cuentas de alumno y admin antes de aceptar dinero real: inscripción gratuita, intento de autoactivación denegado, orden pagada pendiente sin lecciones, activación admin, intento de reutilizar operación denegado y reporte observado/cancelado.
+
+### Despliegue
+
+Reemplaza los archivos del repositorio con el ZIP 1.2. Publica las reglas incluidas en el proyecto Firebase y configura Yape/Plin desde Gestión de pagos. Los nuevos documentos se crean automáticamente. Todavía no hay cupones ni certificados.

@@ -10,7 +10,11 @@ window.CETPROData=(()=>{
   try{const u=new URL(s);return u.protocol==='https:'&&u.hostname&& !u.username&&!u.password&&u.href.length<=2048?u.href:''}catch{return ''}
  }
  const validMedia=s=>!!normalizeMedia(s);
- function fields(input){const safe={...defaults};if(input&&typeof input==='object')for(const f of schema){let val=input[f.key];if(typeof val==='string'&&val.length<=f.max)safe[f.key]=val}return safe}
+ function fields(input){const safe={...defaults};if(input&&typeof input==='object')for(const f of schema){let val=input[f.key];if(typeof val==='string'&&val.length<=f.max)safe[f.key]=val}
+  // Old stock copy is retired; preserve any custom institutional wording.
+  if(safe.aula_intro==='Explora una muestra interactiva de recursos para fortalecer tus competencias.')safe.aula_intro=defaults.aula_intro;
+  if(safe.footer_note==='Imágenes ilustrativas · Recursos digitales de demostración')safe.footer_note=defaults.footer_note;
+  return safe}
  function cleanMedia(input){const safe={};for(const m of mediaSchema){const u=normalizeMedia(input?.[m.key]);if(u)safe[m.key]=u}return safe}
  function decode(raw){return {fields:fields(raw?.fields),media:cleanMedia(raw?.media)}}
  function getLocal(){try{return decode(JSON.parse(localStorage.getItem(localKey)||'{}'))}catch{return decode({})}}

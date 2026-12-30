@@ -1,7 +1,8 @@
 'use strict';
 (()=>{
  const api=window.CETPROData,$=id=>document.getElementById(id);
- const sections=[...new Set(api.schema.map(f=>f.group))];
+ const visibleFields=api.schema.filter(f=>!f.key.startsWith("course_")&&f.key!=="aula_tag");
+ const sections=[...new Set(visibleFields.map(f=>f.group))];
  let data=api.decode({}),original=api.decode({}),changedMedia=new Set(),section='media',busy=false,loadingImage=0,cloud=api.configured(),fb=null,sessionEpoch=0;
  const clone=x=>JSON.parse(JSON.stringify(x));
  const show=id=>{for(const k of ['loadingPanel','loginPanel','deniedPanel','editor'])$(k).hidden=k!==id};
@@ -21,8 +22,9 @@
   $('sectionDescription').textContent=section==='media'?'Pega una URL HTTPS directa de cada imagen y verifica la vista previa antes de publicar.':'Edita los textos de esta sección. Los datos se aplican al sitio sin modificar su diseño.';
   const pane=$('contentPane');pane.replaceChildren();
   if(section==='media'){const grid=document.createElement('div');grid.className='media-grid';for(const m of api.mediaSchema)grid.append(mediaCard(m));pane.append(grid)}else{
+   if(section==='Aula digital'){const help=document.createElement('p');help.textContent='Los cursos se muestran automáticamente desde CETPRO Virtual. ';const link=document.createElement('a');link.href='admin-cursos.html';link.textContent='Administrar cursos';link.style.fontWeight='700';link.style.color='#117e71';help.append(link);pane.append(help)}
    const grid=document.createElement('div');grid.className='fields';
-   for(const f of api.schema.filter(f=>f.group===section)){
+   for(const f of visibleFields.filter(f=>f.group===section)){
     const box=document.createElement('div');box.className='field'+(f.kind==='long'?' wide':'');
     const label=document.createElement('label');label.className='field-label';label.htmlFor=f.key;label.textContent=f.label;
     const input=document.createElement(f.kind==='long'?'textarea':'input');input.id=f.key;input.maxLength=f.max;if(f.kind==='long')input.rows=4;else input.type=f.kind==='email'?'email':'text';input.value=data.fields[f.key]??f.default;
@@ -75,7 +77,7 @@
   body.append(h,desc,label,input,actions,status);actions.append(verify,restore);card.append(preview,body);return card;
  }
  function begin(snapshot){original=clone(snapshot);data=clone(snapshot);changedMedia=new Set();section='media';$('modePill').textContent=cloud?'Firebase conectado':'Demostración local';$('modeAlert').hidden=cloud;$('signOut').hidden=!cloud;show('editor');render();feedback('')}
- $('restoreSection').onclick=()=>{if(busy||loadingImage)return;if(!confirm('¿Restaurar los valores originales de esta sección? Los cambios se aplicarán al guardar.'))return;if(section==='media'){for(const m of api.mediaSchema){delete data.media[m.key];markMedia(m.key)}}else for(const f of api.schema.filter(x=>x.group===section))data.fields[f.key]=f.default;render();feedback('Sección restaurada. Guarda los cambios para aplicarlos.')};
+ $('restoreSection').onclick=()=>{if(busy||loadingImage)return;if(!confirm('¿Restaurar los valores originales de esta sección? Los cambios se aplicarán al guardar.'))return;if(section==='media'){for(const m of api.mediaSchema){delete data.media[m.key];markMedia(m.key)}}else for(const f of visibleFields.filter(x=>x.group===section))data.fields[f.key]=f.default;render();feedback('Sección restaurada. Guarda los cambios para aplicarlos.')};
  $('discard').onclick=()=>{if(!dirty()||busy||!confirm('¿Descartar todos los cambios pendientes?'))return;data=clone(original);changedMedia.clear();render();feedback('Cambios descartados.')};
  $('saveBtn').onclick=async()=>{
   if(busy||loadingImage||!dirty())return;

@@ -147,3 +147,11 @@ Reemplaza los archivos del repositorio con el ZIP 1.2. Publica las reglas inclui
 6. El video de presentación es público, separado del video de cada clase. Si no se ha configurado, aparece la portada y se indica que la presentación está pendiente. Usa únicamente datos y fotos del docente autorizados. YouTube no listado y las URLs directas de PDF pueden compartirse fuera del sitio.
 7. El precio y la inscripción mantienen el flujo existente de Yape/Plin. La página no presenta calificaciones, reseñas, garantías, certificados ni cifras de participantes inventadas.
 8. Tras publicar las reglas y Vercel, abre una ficha sin iniciar sesión y verifica que solo se muestre el temario público; comprueba también la inscripción y acceso con una cuenta de prueba. Las reglas no se han publicado ni probado en el Firebase real desde esta entrega.
+
+## Versión 1.4 — Cursos reales en la portada y diseño móvil
+
+- El bloque «Reinventa cómo aprendes» de `index.html` consulta automáticamente los documentos con `status == 'published'` de `cetpro_lms_courses` mediante el SDK de Firestore. Usa una suscripción a los cambios del catálogo; muestra portada, categoría, nivel, duración, docente (si se ha configurado), descripción de seis líneas como máximo y precio vigente, incluyendo promociones. Cada tarjeta abre `curso.html?id=...`.
+- No se muestran borradores, archivados ni cursos de ejemplo. En caso de error de conexión, se muestra un botón de reintento; no se simulan cursos.
+- La información se administra exclusivamente en `admin-cursos.html`. Los antiguos campos de demostración no aparecen en el panel institucional; sus valores se conservan en el documento de contenido por compatibilidad.
+- Mejora de cabecera, menú, botones táctiles, tarjetas, filtros, formularios, ficha de curso y navegación del aula para pantallas pequeñas. El menú «Cursos virtuales» dirige al catálogo de la portada y «Aula virtual» conserva el acceso a la plataforma.
+- Para actualizar desde 1.3, reemplaza los archivos del ZIP en GitHub y deja que Vercel publique la actualización. **No es necesario volver a publicar las reglas de Firestore** si ya instalaste las de la versión 1.3. Esta actualización no altera reglas ni escribe en Firestore. Todos los cursos existentes se mantienen.

@@ -443,7 +443,7 @@ window.CETPRO_SCHEMA = [
     "group": "Aula digital",
     "key": "aula_intro",
     "label": "Descripción",
-    "default": "Explora una muestra interactiva de recursos para fortalecer tus competencias.",
+    "default": "Descubre nuestros cursos virtuales y fortalece tus competencias a tu propio ritmo.",
     "kind": "long",
     "max": 500
   },
@@ -715,7 +715,7 @@ window.CETPRO_SCHEMA = [
     "group": "Admisión y contacto",
     "key": "footer_note",
     "label": "Nota inferior",
-    "default": "Imágenes ilustrativas · Recursos digitales de demostración",
+    "default": "Imágenes ilustrativas · Aula virtual CETPRO",
     "kind": "text",
     "max": 200
   },

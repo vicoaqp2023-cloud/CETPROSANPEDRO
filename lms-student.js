@@ -2,7 +2,9 @@
 (async()=>{
  const L=window.CETPROLMS, {$,el,error,records}=L,D=window.CETPROData;
  let f,user=null,courses=[],enrollments=new Map(),mode='all',category='Todas',selected=null,current=null,lessons=[],done=new Set(),lessonIndex=0,authMode='login',busy=false,epoch=0,learningEpoch=0,ready=false,catalogReady=false,authReady=false,catalogError='',detailEpoch=0,wallets=null,chosenMethod='';
- L.brand();renderCatalog();
+ const isCoursePage=location.pathname.endsWith('/curso.html'),routeId=isCoursePage?new URLSearchParams(location.search).get('id'):'';
+ let lastPublicCourse=null,outlineEpoch=0,enrollmentLoading=false;
+ L.brand();if(isCoursePage)setView('detail');renderCatalog();
  const sessionName=()=>user?.displayName||user?.email||'';
  const authButtons=()=>{for(const id of ['account','registerAccount','heroRegister'])$(id).disabled=!ready||!authReady};
  function updateVerification(){const pending=!!user&&!user.emailVerified;$('authNotice').hidden=!pending;if(pending)$('verifyMessage').textContent='Confirma el correo '+(user.email||'de tu cuenta')+' para poder inscribirte en los cursos.';else $('verifyStatus').textContent=''}
@@ -27,14 +29,15 @@
  function handleRegisterHash(){if(location.hash.toLowerCase()==='#registro'&&ready&&authReady){if(!user)requestRegistration();else{history.replaceState(null,'',location.pathname+location.search);if(!user.emailVerified)$('authNotice').scrollIntoView({behavior:'smooth'});else L.notify('Ya tienes una sesión iniciada.')}}}
  window.addEventListener('hashchange',handleRegisterHash);
  function filter(){renderCatalog()}
- function setView(view){$('catalogView').hidden=view!=='catalog';$('learningView').hidden=view!=='learning'}
- function catalogView(which='all'){++learningEpoch;current=null;$('videoFrame').replaceChildren();mode=which;category='Todas';$('search').value='';setView('catalog');renderCatalog();window.scrollTo({top:0,behavior:'smooth'})}
- $('navCatalog').onclick=async()=>{catalogView();await loadCatalog();if(user)await loadEnrollments()};
- $('navMine').onclick=async()=>{catalogView('mine');await loadEnrollments();await loadCatalog()};
+ function setView(view){$('catalogView').hidden=view!=='catalog';$('learningView').hidden=view!=='learning';$('courseView').hidden=view!=='detail';if(view!=='detail'){const frame=$('publicPreview').querySelector('iframe');if(frame&&lastPublicCourse)renderPreview(lastPublicCourse)}}
+ function catalogView(which='all'){++learningEpoch;current=null;$('videoFrame').replaceChildren();if(isCoursePage){setView('detail');renderCoursePage();window.scrollTo({top:0,behavior:'smooth'});return}mode=which;category='Todas';$('search').value='';setView('catalog');renderCatalog();window.scrollTo({top:0,behavior:'smooth'})}
+ $('navCatalog').onclick=async()=>{if(isCoursePage){location.href='aula.html';return}catalogView();await loadCatalog();if(user)await loadEnrollments()};
+ $('navMine').onclick=async()=>{if(isCoursePage){location.href='aula.html#mis-cursos';return}catalogView('mine');await loadEnrollments();await loadCatalog()};
  $('backCatalog').onclick=()=>catalogView('mine');
  $('heroAction').onclick=()=>$('catalogHeading').scrollIntoView({behavior:'smooth'});
  $('search').oninput=filter;
  function renderCatalog(){
+  if(isCoursePage){renderCoursePage();return}
   $('catalogTitle').textContent=mode==='mine'?'Mis cursos':'Explora nuestros cursos';
   $('catalogDesc').textContent=mode==='mine'?'Retoma tus cursos y consulta el estado de tus inscripciones.':'Cursos cortos para aprender haciendo.';
   $('categories').replaceChildren(...['Todas',...L.categories].map(c=>{const b=el('button','pill'+(category===c?' active':''),c);b.setAttribute('aria-pressed',String(category===c));b.onclick=()=>{category=c;filter()};return b}));
@@ -46,17 +49,55 @@
   if(catalogError)L.showStatus('catalogStatus',catalogError,true);else if(catalogReady)L.showStatus('catalogStatus',rows.length?'':mode==='mine'?'Todavía no tienes inscripciones disponibles. Explora el catálogo.':courses.length?'No encontramos cursos con esos filtros.':'Todavía no hay cursos publicados. El administrador puede crearlos desde el panel.');
  }
  function card(c){
-  const a=el('article','course-card'),photo=el('div','course-photo'),body=el('div','body'),meta=el('div','meta'),foot=el('div','card-bottom'),b=el('button','btn primary');
-  photo.append(L.image(c),el('span','tag',c.category));meta.append(el('span','',c.level),el('span','','·'),el('span','',c.hours+' h referenciales'));
+  const a=el('article','course-card'),photo=el('a','course-photo'),body=el('div','body'),meta=el('div','meta'),foot=el('div','card-bottom'),b=el('a','btn primary');
+  photo.href=L.courseHref(c.id);photo.setAttribute('aria-label','Ver curso: '+c.title);photo.append(L.image(c),el('span','tag',c.category));meta.append(el('span','',c.level),el('span','','·'),el('span','',c.hours+' h referenciales'));
   const row=enrollments.get(c.id),active=row?.status==='active',p=L.priceAt(c);
   foot.append(L.priceNode(c));
   if(row&&row.status!=='canceled')foot.append(el('span','tag '+(active?'':'warning'),L.statusName(row.status)));
   b.textContent=active?'Continuar curso':row?.status==='awaiting'?'Completar pago':row?.status==='pending'?'Ver solicitud':'Ver curso';
-  foot.append(b);b.onclick=()=>active?openLearning(c):showDetail(c);
-  body.append(meta,el('h3','',c.title),el('p','',c.description),foot);a.append(photo,body);return a;
+  b.href=L.courseHref(c.id);foot.append(b);
+  const title=el('h3'),titleLink=el('a','course-title-link',c.title);titleLink.href=L.courseHref(c.id);title.append(titleLink);
+  body.append(meta,title,el('p','course-summary',c.description),foot);a.append(photo,body);return a;
  }
- async function loadCatalog(){try{const s=await f.getDocsFromServer(f.query(f.collection(f.db,L.COURSES),f.where('status','==','published')));courses=records(s).sort((a,b)=>a.title.localeCompare(b.title));catalogReady=true;catalogError='';renderCatalog()}catch(e){catalogError=error(e);renderCatalog()}}
- async function loadEnrollments(){const ticket=++epoch;enrollments=new Map();if(!user){renderCatalog();return}try{const s=await f.getDocsFromServer(f.query(f.collection(f.db,L.ENROLLMENTS),f.where('uid','==',user.uid)));if(ticket!==epoch)return;enrollments=new Map(records(s).map(x=>[x.courseId,x]));renderCatalog()}catch(e){if(ticket===epoch)L.notify(error(e))}}
+ async function loadCatalog(){try{if(isCoursePage){if(!routeId||!(/^[A-Za-z0-9_-]{1,120}$/).test(routeId))throw new Error('No se encontró este curso.');const s=await f.getDocFromServer(L.courseRef(f,routeId));if(!s.exists()||s.data().status!=='published')throw new Error('Este curso no está disponible.');courses=[{...s.data(),id:s.id}];catalogReady=true;catalogError='';renderCoursePage();return}const s=await f.getDocsFromServer(f.query(f.collection(f.db,L.COURSES),f.where('status','==','published')));courses=records(s).sort((a,b)=>a.title.localeCompare(b.title));catalogReady=true;catalogError='';renderCatalog()}catch(e){catalogError=isCoursePage&&e?.code==='permission-denied'?'Este curso no está disponible o no se ha publicado.':error(e);renderCatalog()}}
+ async function loadEnrollments(){const ticket=++epoch;enrollments=new Map();enrollmentLoading=!!user;renderCatalog();if(!user)return;try{const s=await f.getDocsFromServer(f.query(f.collection(f.db,L.ENROLLMENTS),f.where('uid','==',user.uid)));if(ticket!==epoch)return;enrollments=new Map(records(s).map(x=>[x.courseId,x]))}catch(e){if(ticket===epoch)L.notify(error(e))}finally{if(ticket===epoch){enrollmentLoading=false;renderCatalog()}}}
+ function renderPreview(c){
+  const area=$('publicPreview'),v=L.youtube(c.introVideoUrl);area.replaceChildren();
+  const img=L.image(c);area.append(img);
+  if(v){const play=el('button','presentation-play');play.type='button';play.setAttribute('aria-label','Reproducir video de presentación');play.append(el('span','play-symbol','▶'),el('span','play-label','Ver presentación'));play.onclick=()=>{const iframe=el('iframe');iframe.title='Presentación del curso: '+c.title;iframe.src='https://www.youtube-nocookie.com/embed/'+v+'?autoplay=1';iframe.allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';area.replaceChildren(iframe)};area.append(play);$('previewCaption').textContent=''}
+  else $('previewCaption').textContent='Video de presentación próximamente.';
+ }
+ function renderInstructor(c){
+  const area=$('instructorContent');area.replaceChildren();
+  if(!L.safeText(c.instructorName).trim()){area.append(el('p','subtle','Docente por confirmar.'));return}
+  const row=el('div','instructor-profile'),photo=el('div','instructor-photo'),name=el('div');
+  const initial=(c.instructorName.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('')).toUpperCase();
+  photo.textContent=initial;
+  const source=L.url(c.instructorImageUrl);if(source){const img=el('img');img.alt='Foto de '+c.instructorName;img.referrerPolicy='no-referrer';img.onload=()=>photo.replaceChildren(img);img.src=source}
+  name.append(el('h3','',c.instructorName));if(c.instructorRole)name.append(el('p','subtle',c.instructorRole));row.append(photo,name);area.append(row);if(c.instructorBio)area.append(el('p','profile-text instructor-bio',c.instructorBio))
+ }
+ async function loadPublicOutline(c){
+  const token=++outlineEpoch,area=$('publicOutline');area.replaceChildren();$('outlineSummary').textContent='';$('toggleOutline').hidden=true;$('publicLessonCount').textContent='Temario';L.showStatus('outlineStatus','Cargando temario…');
+  try{const snap=await f.getDocsFromServer(f.collection(f.db,L.COURSES,c.id,'syllabus'));if(token!==outlineEpoch)return;const rows=L.orderLessons(records(snap));if(!rows.length){L.showStatus('outlineStatus','El temario se publicará próximamente.');return}
+  const groups=new Map();for(const row of rows){const k=row.module||'Lecciones';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(row)}
+  $('publicLessonCount').textContent=rows.length+(rows.length===1?' lección':' lecciones');
+  const totalKnown=rows.every(x=>Number.isInteger(x.minutes)&&x.minutes>0);
+  $('outlineSummary').textContent=groups.size+(groups.size===1?' módulo':' módulos')+' · '+rows.length+(rows.length===1?' lección':' lecciones')+(totalKnown?' · '+L.studyTime(rows.reduce((sum,x)=>sum+x.minutes,0))+' de estudio estimado':'');
+  L.showStatus('outlineStatus','');
+  for(const [name,items] of groups){const details=el('details','outline-module'),summary=el('summary'),head=el('div','outline-module-heading'),count=el('span','outline-module-count',items.length+(items.length===1?' lección':' lecciones'));const known=items.every(x=>Number.isInteger(x.minutes)&&x.minutes>0);if(known)count.textContent+=' · '+L.studyTime(items.reduce((n,x)=>n+x.minutes,0));head.append(el('strong','',name),count);summary.append(head,el('span','outline-chevron','⌄'));details.append(summary);details.open=area.children.length===0;const ul=el('ul','outline-items');for(const item of items){const li=el('li'),title=el('span','',item.title);title.prepend(el('span','outline-lock','▸ '));li.append(title);if(L.studyTime(item.minutes))li.append(el('small','',L.studyTime(item.minutes)));ul.append(li)}details.append(ul);area.append(details)}
+  const all=[...area.querySelectorAll('details')],toggle=$('toggleOutline');toggle.hidden=false;const sync=()=>toggle.textContent=all.every(x=>x.open)?'Contraer módulos':'Expandir módulos';all.forEach(x=>x.addEventListener('toggle',sync));toggle.onclick=()=>{const open=!all.every(x=>x.open);all.forEach(x=>x.open=open);sync()};sync();
+  }catch(e){if(token===outlineEpoch)L.showStatus('outlineStatus','El temario no está disponible todavía. El resto de la ficha sigue visible.',true)}
+ }
+ function renderCoursePage(){
+  const c=courses[0];$('publicCourseShell').hidden=!c||!!catalogError;L.showStatus('publicCourseStatus',catalogError||(!c?'Cargando información del curso…':''),!!catalogError);if(!c||catalogError)return;
+  if(lastPublicCourse!==c){lastPublicCourse=c;document.title=c.title+' | CETPRO Virtual';$('publicBreadcrumb').textContent=c.title;$('publicTitle').textContent=c.title;$('publicCategory').textContent=c.category;$('publicLevel').textContent='Nivel '+c.level.toLowerCase();$('publicHours').textContent=c.hours+' h';$('publicDescription').textContent=c.description;$('publicByline').hidden=!c.instructorName;$('publicByline').textContent=c.instructorName?'Docente: '+c.instructorName:'';const goals=L.safeText(c.objectives).split(/\r?\n/).map(x=>x.trim()).filter(Boolean);$('publicOutcomesSection').hidden=!goals.length;$('publicOutcomes').replaceChildren(...goals.map(x=>el('li','',x)));$('publicRequirementsSection').hidden=!L.safeText(c.requirements).trim();$('publicRequirements').textContent=c.requirements||'';renderInstructor(c);renderPreview(c);loadPublicOutline(c)}
+  const row=enrollments.get(c.id),b=$('publicEnroll'),p=L.priceAt(c);$('publicPrice').replaceChildren(L.priceNode(c));$('publicEnrollmentState').textContent=row&&row.status!=='canceled'?L.statusName(row.status):'';b.disabled=!ready||!authReady||enrollmentLoading||row?.status==='revoked';
+  b.textContent=row?.status==='active'?'Continuar curso':row?.status==='awaiting'?'Completar pago':row?.status==='pending'?'Consultar solicitud':row?.status==='revoked'?'Acceso suspendido':p.cents===0?'Inscribirme gratis':'Inscribirme al curso';
+  b.onclick=()=>row?.status==='active'?openLearning(c):showDetail(c);
+  $('publicRegister').hidden=!!user;$('publicRegister').disabled=!ready||!authReady;$('publicRegister').onclick=requestRegistration;
+  $('publicPaymentNote').textContent=p.cents>0?'Pago por Yape o Plin. El acceso se habilita después de verificar el abono.':'Inscripción gratuita con correo verificado.';
+ }
+
  function showAuth(which='login'){if(busy||!ready||!authReady||user)return;authMode=which;syncAuth();if(!$('authDialog').open)$('authDialog').showModal();(which==='register'?$('displayName'):$('email')).focus()}
  function syncAuth(){
   const register=authMode==='register',reset=authMode==='reset';$('authTitle').textContent=register?'Crea tu cuenta gratis':reset?'Recuperar contraseña':'Iniciar sesión';
@@ -89,7 +130,7 @@
  };
  function showDetail(c){
   selected=c;const ticket=++detailEpoch;wallets=null;chosenMethod='';const row=enrollments.get(c.id),p=L.priceAt(c),b=$('enroll');
-  $('detailTitle').textContent=c.title;$('detailStatus').textContent='';const body=$('detailBody');body.replaceChildren(L.image(c,'preview-img'),el('p','',c.description),el('p','subtle',c.category+' · '+c.level+' · '+c.hours+' h referenciales'));if(!['awaiting','pending','active','revoked'].includes(row?.status))body.append(L.priceNode(c));
+  $('detailTitle').textContent=c.title;$('detailStatus').textContent='';const body=$('detailBody');body.replaceChildren(el('p','subtle',c.category+' · '+c.level+' · '+c.hours+' h referenciales'));if(!['awaiting','pending','active','revoked'].includes(row?.status))body.append(L.priceNode(c));
   $('courseRegister').hidden=!!user;$('courseRegister').disabled=!ready||!authReady;$('cancelOrder').hidden=true;$('paymentArea').hidden=true;$('paymentArea').replaceChildren();b.disabled=!authReady||!ready;
   if(!$('courseDialog').open)$('courseDialog').showModal();
   if(!user){b.textContent='Iniciar sesión para inscribirme';return}
@@ -190,7 +231,7 @@
  };
  try{
   f=await D.firebase();await D.ensureAdminIsolation();ready=true;f.auth.languageCode='es';
-  f.onAuthStateChanged(f.auth,async u=>{const changed=user?.uid!==u?.uid;user=u;authReady=true;syncSession();handleRegisterHash();if(changed&&current)catalogView();await loadEnrollments();if(selected&&$('courseDialog').open)showDetail(selected);});
+  f.onAuthStateChanged(f.auth,async u=>{const changed=user?.uid!==u?.uid;user=u;authReady=true;syncSession();handleRegisterHash();if(changed&&current)catalogView();if(!isCoursePage&&u&&location.hash==='#mis-cursos'){mode='mine';history.replaceState(null,'',location.pathname+location.search)}await loadEnrollments();if(selected&&$('courseDialog').open)showDetail(selected);});
   await loadCatalog();
  }catch(e){ready=false;authButtons();catalogError=error(e);renderCatalog()}
 })();

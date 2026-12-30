@@ -8,6 +8,21 @@
 <div class="filters"><div id="categories" class="pills" role="group" aria-label="Categoría"></div><label class="search"><span>Buscar</span><input id="search" type="search" placeholder="Nombre del curso"></label></div>
 <div id="catalogStatus" class="notice" role="status" aria-live="polite">Conectando con el aula virtual…</div><div id="courseGrid" class="course-grid"></div>
 </section>
+<section id="courseView" hidden>
+<nav class="course-breadcrumb" aria-label="Navegación del curso"><a href="aula.html">Cursos</a><span aria-hidden="true">/</span><span id="publicBreadcrumb">Ficha del curso</span></nav>
+<div class="notice" id="publicCourseStatus" role="status">Cargando información del curso…</div>
+<div id="publicCourseShell" hidden>
+<div class="course-profile-grid">
+<article class="course-profile-content">
+<div class="course-intro"><div class="course-meta"><span class="tag" id="publicCategory"></span><span id="publicLevel"></span></div><h1 id="publicTitle"></h1><p class="profile-byline" id="publicByline" hidden></p><div class="profile-facts"><div><small>Duración referencial</small><strong id="publicHours"></strong></div><div><small>Modalidad</small><strong>Virtual</strong></div><div><small>Contenido</small><strong id="publicLessonCount">Temario</strong></div></div></div>
+<section class="panel course-section"><h2>Descripción del curso</h2><p class="profile-text" id="publicDescription"></p></section>
+<section class="panel course-section" id="publicOutcomesSection" hidden><h2>Lo que aprenderás</h2><ul class="outcome-list" id="publicOutcomes"></ul></section>
+<section class="panel course-section" id="publicRequirementsSection" hidden><h2>Requisitos</h2><p class="profile-text" id="publicRequirements"></p></section>
+<section class="panel course-section" aria-labelledby="syllabusHeading"><div class="course-section-heading"><div><h2 id="syllabusHeading">Temario del curso</h2><p class="subtle" id="outlineSummary"></p></div><button id="toggleOutline" class="link" hidden>Expandir módulos</button></div><p class="notice" id="outlineStatus" role="status">Cargando temario…</p><div id="publicOutline"></div></section>
+<section class="panel course-section" aria-labelledby="instructorHeading"><h2 id="instructorHeading">Docente a cargo</h2><div id="instructorContent"></div></section>
+</article>
+<aside class="course-profile-sidebar"><section class="panel course-preview-panel"><h2>Presentación del curso</h2><div id="publicPreview" class="public-preview"></div><p id="previewCaption" class="preview-caption"></p><div class="profile-purchase"><div id="publicPrice"></div><p id="publicEnrollmentState" role="status" class="subtle"></p><button class="btn primary full" id="publicEnroll" disabled>Inscribirme</button><button class="btn secondary full" id="publicRegister" hidden>Crear mi cuenta gratis</button><p class="subtle" id="publicPaymentNote"></p></div></section></aside>
+</div></div></section>
 <section id="learningView" hidden>
 <button class="link back" id="backCatalog">Volver a cursos</button><div id="learningStatus" role="status" class="notice" hidden></div><div id="learningShell" hidden>
 <div class="learning-head"><div><div class="eyebrow" id="learnCategory"></div><h1 id="learnTitle"></h1><p id="learnDescription"></p></div><div class="progress-box"><div class="progress-label"><strong>Tu progreso</strong><span id="learnPercent">0%</span></div><progress id="learnProgress" value="0" max="100"></progress><small id="learnCount"></small></div></div>

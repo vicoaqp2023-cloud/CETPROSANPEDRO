@@ -109,21 +109,43 @@ service cloud.firestore {
     }
     function lmsValidCourse() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['title','description','category','hours','level','status','imageUrl','updatedAt','priceCents','promoCents','promoStart','promoEnd'])
+      return d.keys().hasOnly(['title','description','category','hours','level','status','imageUrl','updatedAt','priceCents','promoCents','promoStart','promoEnd','introVideoUrl','objectives','requirements','instructorName','instructorRole','instructorImageUrl','instructorBio'])
         && lmsText(d.title,140) && lmsText(d.description,1200)
         && d.category in ['Informática','Peluquería y barbería','Corte y ensamblaje','Emprendimiento','Otros']
         && d.hours is int && d.hours >= 1 && d.hours <= 500
         && d.level in ['Inicial','Intermedio','Avanzado']
         && d.status in ['draft','published','archived']
-        && lmsOptionalUrl(d.imageUrl) && lmsValidPrice(d) && d.updatedAt == request.time;
+        && lmsOptionalUrl(d.imageUrl)
+        && (!('introVideoUrl' in d) || lmsOptionalUrl(d.introVideoUrl))
+        && (!('instructorImageUrl' in d) || lmsOptionalUrl(d.instructorImageUrl))
+        && (!('instructorName' in d) || lmsOptionalText(d.instructorName,140))
+        && (!('instructorRole' in d) || lmsOptionalText(d.instructorRole,160))
+        && (!('instructorBio' in d) || lmsOptionalText(d.instructorBio,1600))
+        && (!('objectives' in d) || lmsOptionalText(d.objectives,1800))
+        && (!('requirements' in d) || lmsOptionalText(d.requirements,800))
+        && lmsValidPrice(d) && d.updatedAt == request.time;
     }
+    function lmsOptionalText(v, max) { return v is string && v.size() <= max; }
+    function lmsMinutes(v) { return v == null || (v is int && v >= 1 && v <= 30000); }
     function lmsValidLesson() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['module','order','title','body','videoUrl','materialUrl','updatedAt'])
+      return d.keys().hasOnly(['module','order','title','body','videoUrl','materialUrl','minutes','updatedAt'])
         && lmsText(d.module,100) && lmsText(d.title,160) && lmsText(d.body,18000)
         && d.order is int && d.order >= 1 && d.order <= 10000
         && lmsOptionalUrl(d.videoUrl) && lmsOptionalUrl(d.materialUrl)
+        && (!('minutes' in d) || lmsMinutes(d.minutes))
         && d.updatedAt == request.time;
+    }
+    // El temario público es una proyección de la lección (NO contiene cuerpo ni enlaces privados).
+    function lmsValidOutline(cid,lid) {
+      let d = request.resource.data;
+      let l = getAfter(/databases/$(database)/documents/cetpro_lms_courses/$(cid)/lessons/$(lid)).data;
+      return d.keys().hasOnly(['module','title','order','minutes','updatedAt'])
+        && lmsText(d.module,100) && lmsText(d.title,160)
+        && d.order is int && d.order >= 1 && d.order <= 10000
+        && lmsMinutes(d.minutes) && d.updatedAt == request.time
+        && d.module == l.module && d.title == l.title && d.order == l.order
+        && d.minutes == ('minutes' in l ? l.minutes : null);
     }
     match /cetpro_lms_courses/{cid} {
       allow get, list: if cetproWebAdmin() || resource.data.status == 'published';
@@ -132,6 +154,11 @@ service cloud.firestore {
         && (!('priceCents' in resource.data) || 'priceCents' in request.resource.data);
       // Archivar en vez de eliminar evita perder la relación con inscripciones.
       allow delete: if false;
+      match /syllabus/{lid} {
+        allow get, list: if cetproWebAdmin() || lmsCoursePublished(cid);
+        allow create, update: if cetproWebAdmin() && lmsValidOutline(cid,lid);
+        allow delete: if cetproWebAdmin();
+      }
       match /lessons/{lid} {
         allow get, list: if cetproWebAdmin() || (lmsSignedIn() && lmsCoursePublished(cid) && lmsActiveEnrollment(cid));
         allow create, update: if cetproWebAdmin() && lmsValidLesson();

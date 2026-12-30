@@ -9,6 +9,11 @@ window.CETPROLMS=(()=>{
  const orderLessons=arr=>arr.sort((a,b)=>(a.order-b.order)||a.title.localeCompare(b.title)||a.id.localeCompare(b.id));
  const enrollmentId=(uid,cid)=>uid+'__'+cid;
  const lessonRef=(f,cid,lid)=>f.doc(f.db,COURSES,cid,'lessons',lid);
+ const outlineRef=(f,cid,lid)=>f.doc(f.db,COURSES,cid,'syllabus',lid);
+ const publicLesson=(l,f)=>({module:l.module,title:l.title,order:l.order,minutes:Number.isInteger(l.minutes)&&l.minutes>0?l.minutes:null,updatedAt:f.serverTimestamp()});
+ const courseHref=id=>'curso.html?id='+encodeURIComponent(id);
+ const studyTime=n=>!Number.isInteger(n)||n<1?'':(n>=60?Math.floor(n/60)+' h'+(n%60?' '+n%60+' min':''):n+' min');
+
  const courseRef=(f,cid)=>f.doc(f.db,COURSES,cid);
  const enrollmentRef=(f,uid,cid)=>f.doc(f.db,ENROLLMENTS,enrollmentId(uid,cid));
  const progressRef=(f,uid,cid,lid)=>f.doc(f.db,ENROLLMENTS,enrollmentId(uid,cid),'progress',lid);
@@ -58,12 +63,16 @@ window.CETPROLMS=(()=>{
   if(p.promo)box.append(el('small','price-until','Oferta hasta '+peruDate(p.until)+' (Perú)'));
   return box
  }
- function courseData(form,f){const fd=new FormData(form);let obj=Object.fromEntries(fd);for(const k of ['title','description','imageUrl','category','level','status'])obj[k]=String(obj[k]||'').trim();obj.hours=Number(obj.hours);if(obj.imageUrl&&!url(obj.imageUrl))throw new Error('La imagen debe tener una URL HTTPS válida.');if(obj.imageUrl)obj.imageUrl=url(obj.imageUrl);
+ function courseData(form,f){const fd=new FormData(form);let obj=Object.fromEntries(fd);for(const k of ['title','description','imageUrl','category','level','status','introVideoUrl','objectives','requirements','instructorName','instructorRole','instructorImageUrl','instructorBio'])obj[k]=String(obj[k]||'').trim();obj.hours=Number(obj.hours);if(obj.imageUrl&&!url(obj.imageUrl))throw new Error('La imagen debe tener una URL HTTPS válida.');if(obj.imageUrl)obj.imageUrl=url(obj.imageUrl);
+ if(obj.instructorImageUrl&&!url(obj.instructorImageUrl))throw new Error('La foto del docente debe tener una URL HTTPS válida.');
+ if(obj.instructorImageUrl)obj.instructorImageUrl=url(obj.instructorImageUrl);
+ if(obj.introVideoUrl&&!youtube(obj.introVideoUrl))throw new Error('Ingresa un enlace de YouTube válido para el video de presentación.');
+ if(obj.introVideoUrl)obj.introVideoUrl=url(obj.introVideoUrl);
  const paid=obj.priceType==='paid',hasPromo=paid&&form.elements.promoEnabled?.checked===true;
  obj.priceCents=paid?cents(obj.priceSoles):0;
  if(paid&&obj.priceCents<=0)throw new Error('El precio de un curso de pago debe ser mayor a cero.');
  obj.promoCents=null;obj.promoStart=null;obj.promoEnd=null;
  if(hasPromo){const price=cents(obj.promoSoles),start=parseLocal(obj.promoStartLocal),end=parseLocal(obj.promoEndLocal);if(price<=0||price>=obj.priceCents)throw new Error('El precio promocional debe ser mayor a cero y menor al precio normal.');if(!start||!end||start>=end)throw new Error('Indica fechas válidas de promoción (hora peruana).');obj.promoCents=price;obj.promoStart=f.Timestamp.fromDate(start);obj.promoEnd=f.Timestamp.fromDate(end)}
  for(const key of ['priceType','priceSoles','promoEnabled','promoSoles','promoStartLocal','promoEndLocal'])delete obj[key];return obj}
- return {COURSES,ENROLLMENTS,CONFIG,PAYMENT_REFS,money,walletName,statusName,priceAt,millis,peruDate,dateInput,parseLocal,cents,paymentKey,paymentConfigRef,walletConfig,validWallet,normalizeOperation,priceNode,categories,$,el,url,safeText,orderLessons,enrollmentId,lessonRef,courseRef,enrollmentRef,progressRef,records,error,youtube,image,brand,notify,showStatus,date,courseData};
+ return {COURSES,ENROLLMENTS,CONFIG,PAYMENT_REFS,money,walletName,statusName,priceAt,millis,peruDate,dateInput,parseLocal,cents,paymentKey,paymentConfigRef,walletConfig,validWallet,normalizeOperation,priceNode,categories,$,el,url,safeText,orderLessons,enrollmentId,lessonRef,outlineRef,publicLesson,courseHref,studyTime,courseRef,enrollmentRef,progressRef,records,error,youtube,image,brand,notify,showStatus,date,courseData};
 })();

@@ -186,6 +186,19 @@ service cloud.firestore {
         && (!('priceCents' in resource.data) || 'priceCents' in request.resource.data);
       // Archivar en vez de eliminar evita perder la relación con inscripciones.
       allow delete: if false;
+      // Solo el resumen anónimo se lee directamente desde el catálogo.
+      match /rating/summary {
+        allow get: if lmsCoursePublished(cid) || cetproWebAdmin();
+        allow list, create, update, delete: if false;
+      }
+      // Opiniones y copias aprobadas: la API verifica inscripción, rol y proyección pública.
+      match /reviews/{uid} {
+        allow read, write: if false;
+        match /{document=**} { allow read, write: if false; }
+      }
+      match /publishedReviews/{rid} {
+        allow read, write: if false;
+      }
       match /syllabus/{lid} {
         allow get, list: if cetproWebAdmin() || lmsCoursePublished(cid);
         allow create, update: if cetproWebAdmin() && lmsValidOutline(cid,lid);

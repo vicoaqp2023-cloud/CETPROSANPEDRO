@@ -12,6 +12,7 @@ window.CETPROLMS=(()=>{
  const outlineRef=(f,cid,lid)=>f.doc(f.db,COURSES,cid,'syllabus',lid);
  const publicLesson=(l,f)=>({module:l.module,title:l.title,order:l.order,minutes:Number.isInteger(l.minutes)&&l.minutes>0?l.minutes:null,updatedAt:f.serverTimestamp()});
  const courseHref=id=>'curso.html?id='+encodeURIComponent(id);
+ const resumeHref=id=>courseHref(id)+'&continuar=1';
  const studyTime=n=>!Number.isInteger(n)||n<1?'':(n>=60?Math.floor(n/60)+' h'+(n%60?' '+n%60+' min':''):n+' min');
 
  const courseRef=(f,cid)=>f.doc(f.db,COURSES,cid);
@@ -74,5 +75,5 @@ window.CETPROLMS=(()=>{
  obj.promoCents=null;obj.promoStart=null;obj.promoEnd=null;
  if(hasPromo){const price=cents(obj.promoSoles),start=parseLocal(obj.promoStartLocal),end=parseLocal(obj.promoEndLocal);if(price<=0||price>=obj.priceCents)throw new Error('El precio promocional debe ser mayor a cero y menor al precio normal.');if(!start||!end||start>=end)throw new Error('Indica fechas válidas de promoción (hora peruana).');obj.promoCents=price;obj.promoStart=f.Timestamp.fromDate(start);obj.promoEnd=f.Timestamp.fromDate(end)}
  for(const key of ['priceType','priceSoles','promoEnabled','promoSoles','promoStartLocal','promoEndLocal'])delete obj[key];return obj}
- return {COURSES,ENROLLMENTS,CONFIG,PAYMENT_REFS,money,walletName,statusName,priceAt,millis,peruDate,dateInput,parseLocal,cents,paymentKey,paymentConfigRef,walletConfig,validWallet,normalizeOperation,priceNode,categories,$,el,url,safeText,orderLessons,enrollmentId,lessonRef,outlineRef,publicLesson,courseHref,studyTime,courseRef,enrollmentRef,progressRef,records,error,youtube,image,brand,notify,showStatus,date,courseData};
+ return {COURSES,ENROLLMENTS,CONFIG,PAYMENT_REFS,money,walletName,statusName,priceAt,millis,peruDate,dateInput,parseLocal,cents,paymentKey,paymentConfigRef,walletConfig,validWallet,normalizeOperation,priceNode,categories,$,el,url,safeText,orderLessons,enrollmentId,lessonRef,outlineRef,publicLesson,courseHref,resumeHref,studyTime,courseRef,enrollmentRef,progressRef,records,error,youtube,image,brand,notify,showStatus,date,courseData};
 })();

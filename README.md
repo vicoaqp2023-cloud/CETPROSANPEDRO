@@ -1,5 +1,27 @@
 # CETPRO San Pedro de Aplao — portal administrable (Firebase independiente)
 
+## Versión 1.9 — Continuar curso y valoraciones
+
+### Actualización desde 1.8
+1. Conserva el mismo proyecto de Firebase **cetpro-san-pedro** y la variable de entorno secreta `FIREBASE_SERVICE_ACCOUNT_JSON` que ya funciona en Vercel. No borres datos ni crees otro proyecto.
+2. Haz copia de las reglas actuales. Publica el nuevo `firestore.rules` únicamente en **cetpro-san-pedro**. Si añadiste otras reglas desde la versión anterior, intégralas para no perder permisos de colecciones adicionales. No modifiques San Tarcisio.
+3. Extrae este ZIP y sube su contenido a la raíz del mismo repositorio GitHub, incluyendo `api/valoraciones.js`, `server/reviews-core.cjs`, `lms-resume.js`, `lms-reviews.js`, `lms-reviews-admin.js`, `reviews.css`, y los archivos anteriores. Espera que el despliegue de producción en Vercel esté Ready. No subas credenciales ni claves privadas.
+4. Alumno: desde **Mis cursos**, **Mi aprendizaje** o **Mi perfil**, pulsa Continuar curso. El sistema recupera de Firestore la última lección abierta. Si está completada, busca la siguiente lección disponible sin completar, o una pendiente anterior; si todas las lecciones accesibles del módulo están completadas pero falta la evaluación o el trabajo práctico, muestra las acciones correspondientes. No desbloquea módulos ni inicia exámenes por sí solo. Si la última lección ya no existe o está bloqueada, busca una accesible. Si el curso ya terminó con todos los módulos aprobados, muestra la finalización y permite repasar.
+5. Para valorar: abre la ficha pública del curso o pulsa **Valorar curso** dentro del aula o Mi aprendizaje. Necesitas correo verificado, inscripción activa y al menos una lección marcada como completada. Selecciona 1 a 5 estrellas y opcionalmente un comentario de hasta 1000 caracteres. Una opinión por alumno y curso. Puede editarla o retirarla.
+6. Administrador: `admin-cursos.html` > selecciona curso > **Valoraciones**. Filtra pendientes, publicadas, observadas o retiradas. Revisa el contenido, publica o solicita corrección con motivo. Puedes retirar una opinión ya publicada con un motivo. No puedes modificar la calificación ni el texto del alumno. Modera spam y datos personales, no elimines críticas por ser negativas.
+7. La ficha pública muestra el promedio sobre 5, cantidad de opiniones aprobadas, distribución de estrellas y comentarios, en páginas de 12. La portada institucional y el catálogo muestran el resumen de valoraciones, con caché local breve (hasta un minuto) y sin inventar estrellas. Los comentarios públicos solo llevan la etiqueta Estudiante inscrito y fecha de publicación: no muestran nombre, UID, correo ni fotografía del alumno. El estudiante debe evitar incluir datos personales dentro de su comentario; la revisión es manual y no garantiza anonimización del texto.
+8. El promedio y distribución de estrellas se actualizan transaccionalmente al moderar, editar o retirar. Las opiniones pendientes, observadas y retiradas no cuentan. Al editar una opinión publicada se retira de inmediato la anterior y se requiere una nueva revisión. Una valoración publicada puede mantenerse si más adelante se suspende la inscripción (la opinión se emitió durante el acceso activo); el alumno puede retirarla. Los cursos archivados ocultan sus reseñas públicas.
+
+### Datos y límites
+- La reanudación usa `cetpro_lms_enrollments/{uid}__{cid}/activity/last`, creado desde 1.6. No exige migración. Si no se había registrado actividad, elige una lección pendiente. Guarda la lección consultada, no el segundo de reproducción del video. Funciona entre dispositivos con la misma cuenta, si se guardó correctamente en Firestore.
+- Reseñas privadas en `cetpro_lms_courses/{cid}/reviews/{uid}`, copias aprobadas anónimas en `publishedReviews/{randomId}`, resumen público (solo conteo, suma, promedio y distribución) en `rating/summary`. La función `/api/valoraciones` verifica el token y los permisos en acciones privadas, filtra la proyección pública y usa transacciones para evitar duplicados y desajustes de promedio. Los SDK web no tienen permiso directo de lectura/escritura de reseñas ni de escritura del resumen. El endpoint público solo devuelve opiniones aprobadas y de cursos publicados.
+- No usa Firebase Storage, servicios de pago nuevos ni datos de otros proyectos. Las consultas públicas y privadas consumen lecturas de Firestore y las funciones de Vercel. Si crece el tráfico, conviene añadir control de volumen, supervisar cuotas y definir la política institucional de moderación.
+- Ejecuta `npm test`: 27 pruebas unitarias y de API con datos simulados. Se verificó en una vista local reanudar la última lección, abrir valoraciones desde el aula, enviar una reseña de prueba y ver la bandeja de moderación. No se ha desplegado ni comprobado con Firebase real. Antes de anunciar la función, prueba una cuenta normal y otra administrativa en producción, el acceso a un módulo bloqueado, una reseña pendiente y su publicación, y verifica las reglas.
+- Si se retoma un trabajo/práctica/examen no enviado, el borrador no se guarda automáticamente. El sistema recupera la última lección, y señala evaluaciones o trabajos pendientes cuando no hay más lecciones abiertas.
+
+---
+**Instrucciones anteriores (1.8 y anteriores) son históricas: usa primero la sección 1.9.**
+
 ## Versión 1.8 — Trabajos prácticos y Mi aprendizaje
 
 ### Instalación (desde 1.7 o 1.6)

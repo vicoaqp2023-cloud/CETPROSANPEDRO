@@ -2,7 +2,7 @@
 (() => {
   const L=window.CETPROLMS,D=window.CETPROData,{el,$}=L;
   const grid=$('homeCourseGrid'),status=$('homeCourseStatus'),message=$('homeCourseMessage'),retry=$('retryHomeCourses'),count=$('homeCourseCount');
-  let courses=[],unsubscribe=null,epoch=0,timeout=0,promoTimer=0,confirmed=false;
+  let firebase=null,courses=[],unsubscribe=null,epoch=0,timeout=0,promoTimer=0,confirmed=false;
   const published=c=>c.status==='published'&&typeof c.title==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(c.id);
   function showStatus(text,canRetry=false){
     message.textContent=text;status.hidden=!text;retry.hidden=!canRetry;
@@ -14,6 +14,7 @@
     meta.append(el('span','',c.level),el('span','','·'),el('span','',c.hours+' h referenciales'));
     if(c.instructorName)body.append(meta,title,el('p','home-course-instructor','Docente: '+c.instructorName),el('p','home-course-summary',c.description));
     else body.append(meta,title,el('p','home-course-summary',c.description));
+    const rating=el('div','course-rating');rating.hidden=true;body.insertBefore(rating,body.querySelector('.home-course-summary'));if(firebase)window.CETPROReviews.cardRating(firebase,c.id,rating);
     const b=el('a','button primary home-course-link','Ver curso');b.href=href;b.setAttribute('aria-label','Ver curso: '+c.title);
     foot.append(L.priceNode(c),b);body.append(foot);a.append(photo,body);return a;
   }
@@ -38,7 +39,7 @@
     showStatus('Cargando cursos publicados…');
     timeout=setTimeout(()=>{if(ticket===epoch&&!confirmed){grid.setAttribute('aria-busy','false');showStatus('La conexión está tardando. Puedes reintentar.',true)}},15000);
     try{
-      const f=await D.firebase();if(ticket!==epoch)return;
+      const f=await D.firebase();if(ticket!==epoch)return;firebase=f;
       const query=f.query(f.collection(f.db,L.COURSES),f.where('status','==','published'));
       unsubscribe=f.onSnapshot(query,{includeMetadataChanges:true},snapshot=>{
         if(ticket!==epoch)return;

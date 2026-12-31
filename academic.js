@@ -9,7 +9,7 @@
  function progress(n,total){const p=el('progress');p.value=n;p.max=Math.max(1,total);p.setAttribute('aria-label','Lecciones completadas');return p}
  function metric(label,n,detail){const box=el('div','panel academic-stat');box.append(el('span','subtle',label),el('strong','',String(n)),el('small','subtle',detail));return box}
  const fallbackTitle=r=>r.courseTitle||'Curso inscrito';
- const courseLink=(cid,label,cls='primary')=>{const a=el('a','btn '+cls+' small',label);a.href=L.courseHref(cid);return a};
+ const courseLink=(cid,label,cls='primary')=>{const a=el('a','btn '+cls+' small',label);a.href=label==='Continuar curso'?L.resumeHref(cid):L.courseHref(cid);return a};
  function clear(){ticket++;out.replaceChildren();stats.replaceChildren();page.hidden=true;login.hidden=true;loading.hidden=false;loading.textContent='Cargando tu espacio de aprendizaje…';$('academicNotice').hidden=true}
  async function courseData(r){
   const item={r,course:null,plan:null,state:E.emptyState(),lessons:[],done:new Set(),activity:null,failed:false};
@@ -44,7 +44,7 @@
   else card.append(el('p','subtle','Este curso no tiene un plan de evaluación por módulos activo.'));
   const last=lessons.find(l=>l.id===activity?.lessonId);
   if(last)card.append(el('p','subtle academic-last','Última lección abierta: '+last.title+' · '+date(activity.lastSeenAt)));
-  const bar=el('div','academic-actions');bar.append(courseLink(r.courseId,evaluated&&plan.modules.every(m=>state.passed.includes(m.id))?'Repasar curso':'Continuar curso'));card.append(bar);
+  const bar=el('div','academic-actions');bar.append(courseLink(r.courseId,evaluated&&plan.modules.every(m=>state.passed.includes(m.id))?'Repasar curso':'Continuar curso'));const rate=el('a','btn secondary small','Valorar curso');rate.href=L.courseHref(r.courseId)+'#valoraciones';bar.append(rate);card.append(bar);
   if(evaluated){
    const dd=el('details','academic-detail'),summary=el('summary','','Notas y avance por módulo');dd.append(summary);
    for(const m of plan.modules)dd.append(moduleCard(m,info));card.append(dd);

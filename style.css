@@ -92,3 +92,8 @@ html[data-theme=dark]{--ink:#e6edf4;--muted:#aebdca;--paper:#142b3d;--surface:#1
  .brand strong{font-size:.85rem}
 }
 @media(prefers-reduced-motion:reduce){.home-course-photo img{transition:none}}
+
+/* Valoración pública del catálogo institucional */
+.home-course-card .rating-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:.85rem}
+.home-course-card .review-stars{color:#f8cf72;letter-spacing:.025em;white-space:nowrap;font-size:1.02rem}
+.home-course-card .rating-line small{color:#bcd1dc;font-size:.75rem}

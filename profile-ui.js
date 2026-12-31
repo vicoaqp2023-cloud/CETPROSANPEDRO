@@ -58,7 +58,7 @@ window.CETPROProfiles=(()=>{
       if(!alive())return;
       if(cs.exists()){
        const c=cs.data();title.textContent=c.title||'Curso inscrito';
-       if(!admin&&c.status==='published'){const a=el('a','btn '+(r.status==='active'?'primary':'secondary')+' small',r.status==='active'?'Continuar curso':'Ver curso');a.href=L.courseHref(r.courseId);section.append(a)}
+       if(!admin&&c.status==='published'){const a=el('a','btn '+(r.status==='active'?'primary':'secondary')+' small',r.status==='active'?'Continuar curso':'Ver curso');a.href=r.status==='active'?L.resumeHref(r.courseId):L.courseHref(r.courseId);section.append(a)}
        if(admin){const a=el('a','btn secondary small','Gestionar curso');a.href='admin-cursos.html?curso='+encodeURIComponent(r.courseId);section.append(a)}
        if(r.status==='active'||admin){
         const [progress,outline]=await Promise.all([f.getDocsFromServer(f.collection(f.db,L.ENROLLMENTS,r.id,'progress')),f.getDocsFromServer(f.collection(f.db,L.COURSES,r.courseId,'syllabus'))]);

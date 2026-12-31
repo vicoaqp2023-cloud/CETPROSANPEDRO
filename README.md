@@ -1,5 +1,27 @@
 # CETPRO San Pedro de Aplao — portal administrable (Firebase independiente)
 
+## Versión 1.8 — Trabajos prácticos y Mi aprendizaje
+
+### Instalación (desde 1.7 o 1.6)
+1. Conserva Firebase **cetpro-san-pedro** y tus cuentas, perfiles, cursos, pagos y evaluaciones. No borres documentos. Mantén la variable de entorno secreta de producción `FIREBASE_SERVICE_ACCOUNT_JSON` que ya funciona en Vercel.
+2. Haz copia de las reglas actuales. En Firebase Console, proyecto **cetpro-san-pedro** > Firestore > Reglas, copia todo el nuevo `firestore.rules` y pulsa **Publicar**. No apliques estas reglas a San Tarcisio ni a otros proyectos. Si agregaste reglas para nuevas colecciones después de la versión 1.7, intégralas antes de publicar en lugar de perder sus permisos.
+3. Extrae el ZIP y sube su contenido a la raíz del mismo repositorio GitHub conectado a Vercel (incluidas las carpetas `api`, `server`, `assets`, el `package.json` y `vercel.json`). Espera que Vercel indique Ready. No incluyas cuentas de servicio, claves privadas ni bancos de respuestas.
+4. Admin: abre `admin-cursos.html`, selecciona el curso y entra a **Trabajos prácticos**. Selecciona módulo, activa el requisito si corresponde, completa título, instrucciones y criterios de revisión, guarda. En cursos sin plan activo, configura todos los exámenes y actívalos desde Evaluaciones para exigir las prácticas. En cursos ya activos, el requisito empieza inmediatamente para quienes aún no aprobaron ese módulo. Los módulos ya aprobados conservan su estado.
+5. El estudiante encuentra el trabajo en el menú de lecciones de cada módulo. Completa las lecciones y entrega descripción más un PDF o un enlace de Google Drive/Docs, OneDrive o SharePoint. Comparte el enlace únicamente con el docente autorizado. No hay Firebase Storage. El PDF tiene un máximo de 450 KB (450 000 bytes); para archivos grandes utiliza un enlace privado. La comprobación de cabecera y final PDF no equivale a un análisis de malware; trata los archivos recibidos y enlaces como contenido no confiable.
+6. Admin: en el mismo módulo abre la entrega, revisa y registra nota de 0 a 20 y observaciones. **Aceptar** finaliza la práctica; **Solicitar corrección** deja observaciones obligatorias y permite una nueva entrega. No hay mínimo de nota práctica; solo el examen exige 14/20. En un módulo con práctica obligatoria, ambos requisitos deben cumplirse para desbloquear el siguiente. El alumno no puede editar mientras haya revisión pendiente ni después de la aceptación; se conserva el historial.
+7. Alumno: inicia sesión y pulsa **Mi aprendizaje** (`mi-aprendizaje.html`). Consulta cursos activos, lecciones completadas, módulos aprobados, trabajos pendientes, última lección abierta, mejores y últimas notas de examen, estados y notas de práctica y retroalimentación. El historial presenta los últimos 30 intentos de examen por curso; en el aula se muestran hasta las 20 entregas más recientes por práctica. Los detalles requieren curso publicado con inscripción activa. El progreso no mide minutos de reproducción.
+8. Admin: Inscritos > Ver avance muestra también el estado y nota de práctica. La bandeja de trabajos muestra entregas por módulo (40 por página, filtro sobre la página actual). No se incorporan roles docentes separados en esta versión.
+
+### Compatibilidad, seguridad y límites
+- La API `/api/practicas` comparte la misma cuenta de servicio existente; no activa servicios de pago adicionales. Usa transacciones con las notas del examen y el estado del módulo. Los documentos privados se crean automáticamente al configurar y entregar. No se concede acceso directo a prácticas, PDFs ni respuestas correctas a SDK cliente; las funciones verifican token y permisos; la descarga está restringida a la propia entrega o administrador activo.
+- Una vez obligatoria en un plan activo, la práctica no se puede retirar desde la interfaz, para preservar la evaluación; las instrucciones se pueden actualizar sin perder notas existentes. Las prácticas ya aceptadas no admiten modificación de nota desde esta versión. Un trabajo con corrección permite nueva entrega. No genera certificados ni notas promedio oficiales.
+- Los enlaces externos dependen de los permisos de Drive/OneDrive; no se comprueba la disponibilidad del enlace automáticamente. Los archivos consumen almacenamiento y lecturas de Firestore. Los trabajos se conservan; define una política institucional de retención y manejo de información de menores.
+- Los cursos antiguos con plan activo sin prácticas conservan la regla anterior. Si añades un requisito después de que un estudiante aprobó el módulo, ese estudiante queda exento de la nueva práctica.
+- Ejecuta `npm test`: 19 pruebas unitarias/API simuladas, incluyendo ambos órdenes de aprobación, 14/20 con práctica pendiente, aceptación de 9/20, corrección y reenvío, PDF, permisos y preservación de aprobaciones. No prueba acceso real a Firebase ni despliega. Verifica con un alumno de prueba y administrador antes de publicar para todos, especialmente acceso a otro UID, práctica/corrección/PDF, historial y seguridad de las reglas. 
+
+---
+**Guía histórica a continuación. Para actualizar usa primero la versión 1.8 de arriba.**
+
 ## Versión 1.7 — Mi perfil y directorio de estudiantes
 
 ### Actualización desde 1.6 (seguir estos pasos primero)

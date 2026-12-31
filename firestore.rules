@@ -168,9 +168,16 @@ service cloud.firestore {
     function lmsLessonUnlocked(cid, lid, eid) {
       return !lmsEvaluationEnabled(cid) || lmsPlanAllows(cid,lid,eid);
     }
+    function lmsAssessmentStarted(eid,mid) {
+      let s = get(lmsExamStatePath(eid)).data;
+      return mid in s.results
+        && (('examPassed' in s.results[mid] && s.results[mid].examPassed == true)
+           || ('practiceStatus' in s.results[mid] && s.results[mid].practiceStatus in ['pending','approved']));
+    }
     function lmsNotPassedLesson(cid,lid,eid) {
       let p = get(lmsPlanPath(cid)).data;
-      return lid in p.lessonModules && !lmsPassed(eid,p.lessonModules[lid]);
+      return lid in p.lessonModules && !lmsPassed(eid,p.lessonModules[lid])
+        && (!exists(lmsExamStatePath(eid)) || !lmsAssessmentStarted(eid,p.lessonModules[lid]));
     }
     match /cetpro_lms_courses/{cid} {
       allow get, list: if cetproWebAdmin() || resource.data.status == 'published';
@@ -189,6 +196,11 @@ service cloud.firestore {
         allow list, create, update, delete: if false;
       }
       // Las claves y respuestas correctas no se entregan a ningún cliente.
+      // Trabajos, entregas y archivos privados: exclusivamente la API de Vercel.
+      match /practiceSpecs/{mid} {
+        allow read, write: if false;
+        match /{document=**} { allow read, write: if false; }
+      }
       match /examKeys/{mid} {
         allow read, write: if false;
       }

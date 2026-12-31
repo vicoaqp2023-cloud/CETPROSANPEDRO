@@ -4,6 +4,7 @@ const {getAuth}=require('firebase-admin/auth');
 const {getFirestore,FieldValue}=require('firebase-admin/firestore');
 const {randomUUID}=require('node:crypto');
 const C=require('../server/evaluation-core.cjs');
+const P=require('../server/practice-core.cjs');
 const PROJECT='cetpro-san-pedro';
 function firebase(){
  const existing=getApps().find(a=>a.name==='cetpro-evaluacion');
@@ -40,7 +41,7 @@ module.exports=async(req,res)=>{
      const uid=C.id(b.uid),mid=C.id(b.mid),enroll=db.collection('cetpro_lms_enrollments').doc(uid+'__'+cid),stateRef=enroll.collection('evaluation').doc('state');
      const e=value(await t.get(enroll)),s=value(await t.get(stateRef))||{passed:[],results:{}};
      if(!e||e.uid!==uid||e.courseId!==cid||e.status!=='active'||!p?.modules.some(m=>m.id===mid))C.fail('Inscripción o módulo no válido.',400);
-     const r=previousResult(s,mid);if(s.passed.includes(mid))C.fail('El módulo ya está aprobado.',409);
+     const r=previousResult(s,mid);if(P.examPassed(s,mid))C.fail('El examen ya está aprobado.',409);
      if((r.attempts||0)<C.BASE_ATTEMPTS+(r.extra||0))C.fail('El estudiante todavía tiene intentos disponibles.',409);
      s.results[mid]={...r,extra:(r.extra||0)+3,grantedAt:stamp(),grantedBy:claims.uid};
      t.set(stateRef,s);return {ok:true};
@@ -55,10 +56,11 @@ module.exports=async(req,res)=>{
      const questions=C.normalizeQuestions(b.questions);t.set(examRef(mid),{questions,revision:randomUUID(),updatedAt:stamp(),updatedBy:claims.uid});return {ok:true};
     }
     if(p?.active)C.fail('Las evaluaciones ya están activadas.',409);
-    const [examDocs,outlineDocs]=await Promise.all([t.get(course.collection('examKeys')),t.get(course.collection('syllabus'))]),by=new Map(rows(examDocs).map(e=>[e.id,e])),outline=new Map(rows(outlineDocs).map(l=>[l.id,l]));
+    const [examDocs,outlineDocs,practiceDocs]=await Promise.all([t.get(course.collection('examKeys')),t.get(course.collection('syllabus')),t.get(course.collection('practiceSpecs'))]),by=new Map(rows(examDocs).map(e=>[e.id,e])),outline=new Map(rows(outlineDocs).map(l=>[l.id,l]));
     if(modules.some(m=>m.lessons.some(l=>outline.get(l)?.module!==m.name)))C.fail('Antes de activar, ve a Lecciones y pulsa Actualizar temario público.');
     for(const m of modules){if(!by.has(m.id))C.fail('Configura el examen de '+m.name+' antes de activar.');C.normalizeQuestions(by.get(m.id).questions)}
-    t.set(planRef,{...C.createPlan(modules),activatedAt:stamp(),activatedBy:claims.uid});return {ok:true};
+    const requiredPractices=Object.fromEntries(rows(practiceDocs).filter(x=>x.enabled===true&&modules.some(m=>m.id===x.id)).map(x=>[x.id,true]));
+    t.set(planRef,{...C.createPlan(modules),requiredPractices,activatedAt:stamp(),activatedBy:claims.uid});return {ok:true};
    });
    return res.status(200).json(out);
   }
@@ -72,7 +74,7 @@ module.exports=async(req,res)=>{
    let attemptRef;
    if(action==='submit'){
     attemptRef=enroll.collection('attempts').doc(C.id(b.attemptId));const saved=value(await t.get(attemptRef));
-    if(saved){if(saved.mid!==mid)C.fail('El intento no coincide.',409);return {score:saved.score,correct:saved.correct,total:saved.total,passed:saved.passed,attempts:previousResult(s,mid).attempts,remaining:Math.max(0,C.BASE_ATTEMPTS+(previousResult(s,mid).extra||0)-(previousResult(s,mid).attempts||0))}}
+    if(saved){if(saved.mid!==mid)C.fail('El intento no coincide.',409);return {score:saved.score,correct:saved.correct,total:saved.total,passed:saved.passed,modulePassed:s.passed.includes(mid),practiceRequired:P.required(p,mid),attempts:previousResult(s,mid).attempts,remaining:Math.max(0,C.BASE_ATTEMPTS+(previousResult(s,mid).extra||0)-(previousResult(s,mid).attempts||0))}}
    }
    const m=p?.modules?.find(x=>x.id===mid);if(!m)C.fail('Módulo no disponible.',404);
    const progress=await Promise.all(m.lessons.map(l=>t.get(enroll.collection('progress').doc(l))));
@@ -81,10 +83,10 @@ module.exports=async(req,res)=>{
    if(action==='take')return {questions:q.questions.map(({prompt,options})=>({prompt,options})),revision:q.revision,attemptId:randomUUID(),remaining:C.BASE_ATTEMPTS+(r.extra||0)-(r.attempts||0)};
    if(b.revision!==q.revision)C.fail('El examen cambió. Abre una nueva evaluación.',409);
    const g=C.grade(q.questions,b.answers),attempts=(r.attempts||0)+1,remaining=C.BASE_ATTEMPTS+(r.extra||0)-attempts;
-   s.results[mid]={...r,attempts,bestScore:Math.max(r.bestScore??0,g.score),lastScore:g.score,lastAt:stamp()};
-   if(g.passed)s.passed=[...s.passed,mid];
+   s.results[mid]={...r,attempts,bestScore:Math.max(r.bestScore??0,g.score),lastScore:g.score,lastAt:stamp(),examPassed:g.passed};
+   const modulePassed=P.markModule(p,s,mid);
    t.set(attemptRef,{mid,...g,revision:q.revision,submittedAt:stamp()});
-   t.set(stateRef,s);return {...g,attempts,remaining};
+   t.set(stateRef,s);return {...g,modulePassed,practiceRequired:P.required(p,mid),attempts,remaining};
   });
   return res.status(200).json(result);
  }catch(e){if(!e.status)console.error('Evaluación: error interno',e.code||e.name);return res.status(e.status||500).json({error:e.status?e.message:'No se pudo completar la evaluación. Inténtalo nuevamente.'})}

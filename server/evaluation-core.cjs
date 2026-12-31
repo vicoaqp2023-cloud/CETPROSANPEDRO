@@ -31,7 +31,7 @@ function checkEligible(plan,mid,state,completed){
  const index=plan.modules.findIndex(m=>m.id===mid);if(index<0)fail('Módulo no disponible.',404);
  const passed=state?.passed||[], module=plan.modules[index], result=state?.results?.[mid]||{};
  if(!plan.modules.slice(0,index).every(m=>passed.includes(m.id)))fail('Aprueba primero los módulos anteriores.',403);
- if(passed.includes(mid))fail('Este módulo ya está aprobado.',409);
+ if(passed.includes(mid)||result.examPassed===true)fail('Este examen ya está aprobado.',409);
  if(!module.lessons.every(l=>completed.has(l)))fail('Completa todas las lecciones del módulo antes de rendir el examen.',403);
  if((result.attempts||0)>=BASE_ATTEMPTS+(result.extra||0))fail('Agotaste tus intentos. Solicita al administrador una nueva oportunidad.',409);
  return {module,result};

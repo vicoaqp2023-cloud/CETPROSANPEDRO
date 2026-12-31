@@ -326,6 +326,13 @@ service cloud.firestore {
       }
     }
 
+    // Fichas personales y fotos: acceso exclusivo mediante la función /api/perfil.
+    // La función verifica el token y la propiedad del perfil o el rol administrativo.
+    match /cetpro_lms_profiles/{uid} {
+      allow read, write: if false;
+      match /{document=**} { allow read, write: if false; }
+    }
+
     // Cierre por defecto: los datos de alumnos y otras colecciones privadas
     // quedan inaccesibles desde el cliente hasta definir sus permisos específicos.
     match /{document=**} {

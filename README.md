@@ -1,5 +1,32 @@
 # CETPRO San Pedro de Aplao — portal administrable (Firebase independiente)
 
+## Versión 1.7 — Mi perfil y directorio de estudiantes
+
+### Actualización desde 1.6 (seguir estos pasos primero)
+
+1. **Conserva el proyecto Firebase existente `cetpro-san-pedro`**, su Authentication, cursos, inscripciones, evaluaciones y pagos. No hay migración ni borrado. Mantén también la misma variable secreta `FIREBASE_SERVICE_ACCOUNT_JSON` de Vercel (no generar otra si la anterior funciona).
+2. Guarda copia de tus reglas actuales de Firestore. Publica el archivo `firestore.rules` de esta entrega **solo en cetpro-san-pedro**. Las reglas 1.6 ya denegaban las fichas por defecto; esta versión añade un bloqueo explícito. NO reemplazar reglas de otros proyectos ni añadir accesos genéricos.
+3. Extrae este ZIP y sube el contenido a la raíz del repositorio de GitHub conectado a Vercel, incluyendo `api/perfil.js`, `server/profile-core.cjs`, `mi-perfil.html`, `admin-alumnos.html`, sus JS/CSS y los archivos anteriores. Mantén `vercel.json` y `package.json` en la raíz. No subas claves privadas ni el banco de respuestas.
+4. Espera el despliegue de producción de Vercel (Ready). El mismo build y SDK Admin despliegan la nueva función /api/perfil; no es necesario activar Firebase Storage ni crear manualmente las colecciones. Si la función no responde, revisa los archivos y logs de Vercel, y que la cuenta de servicio tenga permiso de lectura/listado de usuarios de Authentication y lectura/escritura de Firestore.
+5. Alumno: entra a `aula.html`, inicia sesión y abre **Mi perfil**; también `mi-perfil.html`. Correo verificado para guardar, pero no exige completar los campos opcionales ni modifica el acceso a cursos. La cuenta de correo no cambia desde la ficha.
+6. Administrador: **Estudiantes** en el menú del panel, o `admin-alumnos.html`. El directorio incluye cuentas incluso sin cursos, perfiles todavía no completados y cuentas administrativas identificadas como tales. Busca nombre, DNI, celular, correo, colegio, provincia o distrito. Los resultados y filtros de vínculo se muestran por página; si hay más cuentas, pulsa Siguiente. El administrador consulta (no edita) las fichas. En Cursos > Inscritos > Ver ficha se abre directamente el perfil. Ver avance permanece disponible.
+
+### Datos y privacidad
+
+- Campos: nombres y apellidos, tipo y número de documento (DNI 8 dígitos), celular, grupo de edad opcional, departamento, provincia, distrito, dirección opcional, nivel de estudios, grado si cursa secundaria, colegio, año de culminación si corresponde, vínculo con CETPRO, ocupación e intereses. Solo el nombre y aceptar el aviso son obligatorios para guardar; DNI y celular recomendados. La ficha no acredita identidad, matrícula ni grado académico.
+- El alumno puede reemplazar o quitar su foto. Si hay una foto válida del proveedor Google, se usa como opción inicial; si no, iniciales. La carga acepta JPG/PNG/WebP hasta 10 MB de origen; recorte central y JPEG 320 × 320, hasta aproximadamente 120 KB. La imagen se guarda por separado en Firestore, **no mediante URLs públicas** ni Storage. Las fotos de Google se consultan mediante su URL de proveedor (pueden dejar de estar disponibles). El directorio no descarga fotos privadas hasta abrir una ficha.
+- Los perfiles se guardan en `cetpro_lms_profiles/{uid}` y la foto cargada en `cetpro_lms_profiles/{uid}/private/photo`. Desde los SDK web todos los accesos directos están denegados. La API privada verifica token revocado, UID, rol y tipos de datos; el propietario verificado puede guardar su ficha; solo los administradores activos pueden listar o consultar otras fichas. La revisión evita guardar cambios encima de una edición concurrente. No se registran claves privadas ni datos personales en logs de errores.
+- El nombre de la ficha es el nombre actualizado del directorio, no reemplaza automáticamente los nombres históricos de inscripciones ni el nombre de Firebase Authentication. No hay cambios de correo ni contraseña en esta pantalla. No se verifica el DNI con RENIEC, no se exige una dirección exacta, no se solicitan fechas de nacimiento ni contactos de terceros. Los campos geográficos son de texto; no validan una dirección oficial. El aviso de privacidad orienta a los menores a completar la ficha con apoyo de su responsable, pero no sustituye un proceso institucional de autorización verificable. Define el aviso y política de retención y acceso de la institución antes de solicitar datos de menores.
+- El avance muestra marcas de lección y módulos aprobados (no tiempo real de reproducción). Los cursos archivados pueden no mostrar detalles al alumno. El sistema previo de evaluaciones, promociones, pagos y acceso continúa sin cambios de lógica.
+
+### Pruebas antes de ofrecerlo al público
+
+Ejecuta `npm test` (17 tests unitarios/API con datos simulados). Se probó también el formulario dinámico, guardado y ficha administrativa en una vista local con datos ficticios. No se ha desplegado ni probado contra producción. Valida con una cuenta de alumno de prueba y otra administrativa: editar perfil, omitir DNI/celular/dirección, cambiar estudios, cargar/quitar foto, revisar la consulta administrativa y comprobar que una cuenta de alumno no pueda llamar a directory/student ni leer otra ficha directamente. Prueba además que los cursos y exámenes anteriores sigan accesibles según los permisos vigentes.
+
+---
+**Las secciones siguientes son históricas (1.0 a 1.6). Para el despliegue actual utiliza los pasos de la versión 1.7 de arriba.**
+
+
 **Importante: esta guía conserva las instrucciones históricas de las versiones anteriores. Para instalar o actualizar a la versión 1.6, utiliza primero el apartado final «Versión 1.6» y no apliques las antiguas instrucciones de despliegue.**
 
 Proyecto Firebase: **cetpro-san-pedro**. La configuración pública de la aplicación web está integrada en firebase-config.js. El portal mantiene su diseño, panel de administración y gestión de imágenes por URL HTTPS. No necesita Firebase Storage ni subir imágenes en base64.

@@ -10,7 +10,7 @@
  function updateVerification(){const pending=!!user&&!user.emailVerified;$('authNotice').hidden=!pending;if(pending)$('verifyMessage').textContent='Confirma el correo '+(user.email||'de tu cuenta')+' para poder inscribirte en los cursos.';else $('verifyStatus').textContent=''}
  function syncSession(){
   $('userName').textContent=sessionName();$('account').textContent=user?'Cerrar sesión':'Iniciar sesión';
-  $('registerAccount').hidden=!!user;$('heroRegister').hidden=!!user;$('navMine').hidden=!user;
+  $('registerAccount').hidden=!!user;$('heroRegister').hidden=!!user;$('navMine').hidden=!user;$('navProfile').hidden=!user;
   $('heroAction').classList.toggle('mint',!!user);$('heroAction').classList.toggle('hero-secondary',!user);
   authButtons();updateVerification();
  }
@@ -26,7 +26,7 @@
   }catch(e){if(user?.uid===u.uid)$('verifyStatus').textContent=error(e)}finally{$('resendVerification').disabled=false;$('checkVerification').disabled=false}
  }
  $('resendVerification').onclick=()=>verificationAction('send');$('checkVerification').onclick=()=>verificationAction('check');
- function handleRegisterHash(){if(location.hash.toLowerCase()==='#registro'&&ready&&authReady){if(!user)requestRegistration();else{history.replaceState(null,'',location.pathname+location.search);if(!user.emailVerified)$('authNotice').scrollIntoView({behavior:'smooth'});else L.notify('Ya tienes una sesión iniciada.')}}}
+ function handleRegisterHash(){if(location.hash.toLowerCase()==='#ingresar'&&ready&&authReady){history.replaceState(null,'',location.pathname+location.search);if(!user)showAuth();return}if(location.hash.toLowerCase()==='#registro'&&ready&&authReady){if(!user)requestRegistration();else{history.replaceState(null,'',location.pathname+location.search);if(!user.emailVerified)$('authNotice').scrollIntoView({behavior:'smooth'});else L.notify('Ya tienes una sesión iniciada.')}}}
  window.addEventListener('hashchange',handleRegisterHash);
  function filter(){renderCatalog()}
  function setView(view){$('catalogView').hidden=view!=='catalog';$('learningView').hidden=view!=='learning';$('courseView').hidden=view!=='detail';if(view!=='detail'){const frame=$('publicPreview').querySelector('iframe');if(frame&&lastPublicCourse)renderPreview(lastPublicCourse)}}

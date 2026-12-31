@@ -147,6 +147,31 @@ service cloud.firestore {
         && d.module == l.module && d.title == l.title && d.order == l.order
         && d.minutes == ('minutes' in l ? l.minutes : null);
     }
+    // El plan de evaluación se publica únicamente desde la función segura de Vercel.
+    function lmsPlanPath(cid) {
+      return /databases/$(database)/documents/cetpro_lms_courses/$(cid)/evaluation/plan;
+    }
+    function lmsExamStatePath(eid) {
+      return /databases/$(database)/documents/cetpro_lms_enrollments/$(eid)/evaluation/state;
+    }
+    function lmsEvaluationEnabled(cid) {
+      return exists(lmsPlanPath(cid)) && get(lmsPlanPath(cid)).data.active == true;
+    }
+    function lmsPassed(eid, mid) {
+      return exists(lmsExamStatePath(eid)) && mid in get(lmsExamStatePath(eid)).data.passed;
+    }
+    function lmsPlanAllows(cid, lid, eid) {
+      let p = get(lmsPlanPath(cid)).data;
+      return lid in p.lessonModules
+        && (p.previous[p.lessonModules[lid]] == '' || lmsPassed(eid, p.previous[p.lessonModules[lid]]));
+    }
+    function lmsLessonUnlocked(cid, lid, eid) {
+      return !lmsEvaluationEnabled(cid) || lmsPlanAllows(cid,lid,eid);
+    }
+    function lmsNotPassedLesson(cid,lid,eid) {
+      let p = get(lmsPlanPath(cid)).data;
+      return lid in p.lessonModules && !lmsPassed(eid,p.lessonModules[lid]);
+    }
     match /cetpro_lms_courses/{cid} {
       allow get, list: if cetproWebAdmin() || resource.data.status == 'published';
       allow create: if cetproWebAdmin() && lmsValidCourse();
@@ -159,10 +184,24 @@ service cloud.firestore {
         allow create, update: if cetproWebAdmin() && lmsValidOutline(cid,lid);
         allow delete: if cetproWebAdmin();
       }
+      match /evaluation/plan {
+        allow get: if cetproWebAdmin() || (lmsSignedIn() && lmsCoursePublished(cid) && lmsActiveEnrollment(cid));
+        allow list, create, update, delete: if false;
+      }
+      // Las claves y respuestas correctas no se entregan a ningún cliente.
+      match /examKeys/{mid} {
+        allow read, write: if false;
+      }
       match /lessons/{lid} {
-        allow get, list: if cetproWebAdmin() || (lmsSignedIn() && lmsCoursePublished(cid) && lmsActiveEnrollment(cid));
-        allow create, update: if cetproWebAdmin() && lmsValidLesson();
-        allow delete: if cetproWebAdmin();
+        allow get: if cetproWebAdmin() || (lmsSignedIn() && lmsCoursePublished(cid)
+          && lmsActiveEnrollment(cid) && lmsLessonUnlocked(cid,lid,lmsEnrollmentId(cid)));
+        allow list: if cetproWebAdmin() || (lmsSignedIn() && lmsCoursePublished(cid)
+          && lmsActiveEnrollment(cid) && !lmsEvaluationEnabled(cid));
+        allow create: if cetproWebAdmin() && lmsValidLesson() && !lmsEvaluationEnabled(cid);
+        allow update: if cetproWebAdmin() && lmsValidLesson()
+          && (!lmsEvaluationEnabled(cid) || (request.resource.data.module == resource.data.module
+            && request.resource.data.order == resource.data.order));
+        allow delete: if cetproWebAdmin() && !lmsEvaluationEnabled(cid);
       }
     }
     function lmsWalletMatches(d) {
@@ -250,7 +289,8 @@ service cloud.firestore {
       let e = lmsParentEnrollment(eid);
       return lmsSignedIn() && e.uid == request.auth.uid
         && e.status == 'active' && lmsCoursePublished(e.courseId)
-        && exists(/databases/$(database)/documents/cetpro_lms_courses/$(e.courseId)/lessons/$(lid));
+        && exists(/databases/$(database)/documents/cetpro_lms_courses/$(e.courseId)/lessons/$(lid))
+        && lmsLessonUnlocked(e.courseId,lid,eid);
     }
     match /cetpro_lms_enrollments/{eid} {
       allow get, list: if cetproWebAdmin() || (lmsSignedIn() && resource.data.uid == request.auth.uid);
@@ -263,7 +303,26 @@ service cloud.firestore {
         allow create, update: if lmsCanMark(eid,lid)
           && request.resource.data.keys().hasOnly(['completedAt'])
           && request.resource.data.completedAt == request.time;
-        allow delete: if lmsCanMark(eid,lid);
+        allow delete: if lmsCanMark(eid,lid)
+          && (!lmsEvaluationEnabled(lmsParentEnrollment(eid).courseId)
+            || lmsNotPassedLesson(lmsParentEnrollment(eid).courseId,lid,eid));
+      }
+      match /evaluation/state {
+        allow get: if cetproWebAdmin() || lmsOwnEnrollment(eid);
+        allow list, create, update, delete: if false;
+      }
+      match /attempts/{attemptId} {
+        allow get, list: if cetproWebAdmin() || lmsOwnEnrollment(eid);
+        allow create, update, delete: if false;
+      }
+      match /activity/last {
+        allow get: if cetproWebAdmin() || lmsOwnEnrollment(eid);
+        allow list, delete: if false;
+        allow create, update: if request.resource.data.keys().hasOnly(['lessonId','lastSeenAt'])
+          && lmsText(request.resource.data.lessonId,120)
+          && request.resource.data.lessonId.matches('[A-Za-z0-9_-]+')
+          && request.resource.data.lastSeenAt == request.time
+          && lmsCanMark(eid,request.resource.data.lessonId);
       }
     }
 

@@ -1,0 +1,15 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),C=require('../server/evaluation-core.cjs');
+const lesson=(id,module,order)=>({id,module,order,title:id});
+const modules=C.modulesFromLessons([lesson('l3','Módulo 2',3),lesson('l1','Módulo 1',1),lesson('l2','Módulo 1',2),lesson('l4','Módulo 3',4)]);
+const plan=C.createPlan(modules),[first,second,third]=modules;
+const qs=Array.from({length:10},(_,i)=>({prompt:'Pregunta '+i,options:['A','B','C','D'],correct:i%4}));
+const ans=n=>qs.map((q,i)=>i<n?q.correct:(q.correct+1)%4);
+test('Agrupa, ordena y conserva identificadores de lecciones',()=>{assert.deepEqual(first.lessons,['l1','l2']);assert.equal(plan.previous[first.id],'');assert.equal(plan.previous[second.id],first.id);assert.equal(plan.lessonModules.l4,third.id)});
+test('Calificación 14/20 exacta y 12/20 desaprobada',()=>{assert.deepEqual(C.grade(qs,ans(7)),{correct:7,total:10,score:14,passed:true});assert.equal(C.grade(qs,ans(6)).score,12);assert.equal(C.grade(qs,ans(6)).passed,false)});
+test('Valida el banco: cantidad, opciones y clave',()=>{assert.equal(C.normalizeQuestions(qs).length,10);assert.throws(()=>C.normalizeQuestions(qs.slice(0,4)));assert.throws(()=>C.normalizeQuestions(qs.map(q=>({...q,correct:4}))));assert.throws(()=>C.normalizeQuestions(qs.map(q=>({...q,options:['A','A','B','C']}))))});
+test('No admite respuestas omitidas, falsas o fuera de rango',()=>{assert.throws(()=>C.grade(qs,ans(7).slice(0,9)));assert.throws(()=>C.grade(qs,Array(10).fill('0')));assert.throws(()=>C.grade(qs,Array(10).fill(4)))});
+test('Bloquea módulos posteriores incluso con progreso antiguo',()=>{assert.throws(()=>C.checkEligible(plan,second.id,{passed:[],results:{}},new Set(['l3'])),/anteriores/);assert.throws(()=>C.checkEligible(plan,third.id,{passed:[first.id],results:{}},new Set(['l4'])),/anteriores/)});
+test('Exige completar las lecciones del módulo',()=>assert.throws(()=>C.checkEligible(plan,first.id,{passed:[],results:{}},new Set(['l1'])),/Completa/));
+test('Permite el siguiente al aprobar, no repite módulo aprobado',()=>{const s={passed:[first.id],results:{}};assert.equal(C.checkEligible(plan,second.id,s,new Set(['l3'])).module.id,second.id);assert.throws(()=>C.checkEligible(plan,first.id,s,new Set(['l1','l2'])),/aprobado/)});
+test('Tres intentos y nueva oportunidad concedida por administrador',()=>{const s={passed:[],results:{[first.id]:{attempts:3}}};assert.throws(()=>C.checkEligible(plan,first.id,s,new Set(first.lessons)),/Agotaste/);s.results[first.id].extra=3;assert.equal(C.checkEligible(plan,first.id,s,new Set(first.lessons)).result.extra,3)});

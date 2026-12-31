@@ -1,5 +1,7 @@
 # CETPRO San Pedro de Aplao — portal administrable (Firebase independiente)
 
+**Importante: esta guía conserva las instrucciones históricas de las versiones anteriores. Para instalar o actualizar a la versión 1.6, utiliza primero el apartado final «Versión 1.6» y no apliques las antiguas instrucciones de despliegue.**
+
 Proyecto Firebase: **cetpro-san-pedro**. La configuración pública de la aplicación web está integrada en firebase-config.js. El portal mantiene su diseño, panel de administración y gestión de imágenes por URL HTTPS. No necesita Firebase Storage ni subir imágenes en base64.
 
 ## 1. Configurar Firestore
@@ -47,9 +49,7 @@ Solo se guardan URLs (máximo 2048 caracteres), no archivos de imágenes.
 
 ## 5. GitHub y Vercel
 
-Descomprime el ZIP y reemplaza los archivos de la versión previa conservando assets/. index.html y admin.html deben estar en la raíz de tu repositorio. No hace falta Node.js ni instalar dependencias.
-
-En Vercel importa el repositorio: Framework Preset Other; Root Directory raíz; Build Command vacío; Output Directory . (raíz); sin variables de entorno.
+Para la versión 1.6 (actual), sigue los pasos de instalación del apartado final de esta guía. Las evaluaciones requieren Node.js 22, el SDK Admin, una función de Vercel y una variable de entorno privada. Conserva todos los archivos del ZIP, incluidos api/, server/, package.json y vercel.json. No uses la configuración estática de versiones anteriores.
 
 Página pública: https://TU-DOMINIO.vercel.app/
 Administración: https://TU-DOMINIO.vercel.app/admin.html
@@ -163,3 +163,47 @@ Reemplaza los archivos del repositorio con el ZIP 1.2. Publica las reglas inclui
 - Sube los archivos de la versión 1.5 a GitHub y espera al despliegue de Vercel. Prueba desde un navegador normal, no incrustado dentro de otra aplicación. Si bloquea las ventanas emergentes, permítelas para el sitio o usa correo y contraseña.
 - El registro con Google no crea inscripciones ni activa cursos pagados. Se conserva la verificación de email de Firebase, el flujo de matrícula, las promociones, Yape/Plin y la activación manual del pago. No se modifican las reglas ni se requiere migración. Si Firebase informa de un conflicto con una cuenta previa, usa el método de acceso habitual para no perder el historial.
 - Valida el registro real con una cuenta de prueba antes de ofrecer el acceso a los alumnos. No se ha cambiado la configuración de producción de Firebase desde esta entrega.
+
+## Versión 1.6 — Avance individual y evaluaciones obligatorias
+
+Esta actualización conserva las inscripciones, cuentas, pagos, progreso existente, promociones, información y diseño de la versión 1.5. Los cursos no cambian de comportamiento hasta activar las evaluaciones de cada uno. La publicación de esta versión requiere actualizar las reglas de Firestore y desplegar una función de Vercel para calificar del lado del servidor.
+
+### Instalación (una sola vez; proyecto cetpro-san-pedro)
+
+1. Guarda una copia de las reglas actuales de **Cloud Firestore > Reglas** del proyecto `cetpro-san-pedro`. Aplica el archivo completo `firestore.rules` de esta versión y pulsa Publicar. No publiques estas reglas en el proyecto antiguo santarcisio2025. No borres documentos.
+2. La calificación automática y el desbloqueo requieren el SDK Admin en Vercel. Desde Firebase Console > Configuración del proyecto > Cuentas de servicio > Firebase Admin SDK, genera una clave privada del proyecto **cetpro-san-pedro**. Preferiblemente usa una cuenta de servicio dedicada con los permisos mínimos de lectura de usuarios de Authentication y acceso a Firestore. Mantén la clave protegida. No compartas el archivo con nadie, no lo subas a GitHub, no lo incluyas en JavaScript web y no lo envíes por chat.
+3. En tu proyecto Vercel, Settings > Environment Variables, agrega **FIREBASE_SERVICE_ACCOUNT_JSON**. Como valor copia el contenido completo del JSON de la cuenta de servicio (incluidas las llaves exteriores). Selecciona entorno Production y marca Sensitive si está disponible. No uses prefijos PUBLIC, VITE ni NEXT_PUBLIC. Si utilizas un entorno de prueba, configura allí una cuenta y proyecto de prueba adecuados; la función incluida verifica que project_id sea cetpro-san-pedro.
+4. Descomprime este ZIP y sube su contenido a la raíz de tu repositorio GitHub, preservando las carpetas `api/`, `server/`, `assets/`, `tests/` y los archivos `package.json`, `vercel.json`, `.gitignore`, HTML, CSS y JS. El archivo de configuración de Vercel instala firebase-admin, construye los archivos estáticos en public/ y despliega /api/evaluacion como función Node.js. No subas el directorio public/ generado localmente; se crea durante el despliegue. Si agregaste la variable después del despliegue, haz Redeploy en Vercel. Esta versión está diseñada para el repositorio Vercel, no para hosting estático puro.
+5. Accede a https://cetprosanpedro.vercel.app/admin-cursos.html y verifica que la nueva opción Evaluaciones carga los módulos. Si aparece "Falta configurar la función de evaluaciones en Vercel", revisa la variable y vuelve a desplegar. Si muestra "La función de evaluaciones aún no está disponible", confirma que api/evaluacion.js, package.json y vercel.json estén en la raíz prevista por Vercel, sin una carpeta adicional en el repositorio. Si las lecciones no cargan, comprueba que publicaste las reglas 1.6.
+
+### Seguimiento de los estudiantes
+
+En Administración de cursos > selecciona un curso > Inscritos > Ver avance. Verás porcentaje de lecciones marcadas, cantidad de módulos aprobados, última lección abierta y su fecha/hora (Perú), las lecciones terminadas/pendientes y sus fechas, mejor nota por módulo, último resultado e intentos disponibles, e historial de los últimos 50 exámenes. Si el alumno agotó todos sus intentos, puedes autorizar **3 intentos más** en el detalle de ese módulo. El historial no se elimina. La última visita se empieza a registrar con esta versión; las visitas históricas no pueden reconstruirse, pero las marcas de progreso existentes se mantienen. El registro no es un monitoreo en vivo ni prueba cuánto tiempo vio un video o si hizo la actividad práctica.
+
+### Configurar un examen por módulo
+
+- En Lecciones, comprueba que el módulo y el número de orden sean consistentes, y pulsa Actualizar temario público.
+- Selecciona Evaluaciones. El sistema agrupa las lecciones por su nombre de módulo exacto y ordena los módulos según la primera lección (orden ascendente). Usa el desplegable para elegir uno.
+- Escribe entre 5 y 20 preguntas con cuatro alternativas distintas; señala una correcta. Todas tienen el mismo peso. Recomendación: 10 preguntas para que cada acierto valga 2 puntos y siete aciertos sean exactamente 14/20.
+- Si tienes el archivo privado Banco_Privado_Examenes_IA_20h.json, elige Importar banco privado de preguntas, selecciona el archivo desde tu equipo, elige el contenido que corresponda al módulo (verifica el nombre) y pulsa Cargar preguntas en este examen. Revisa y guarda. Repite por cada módulo. El JSON se lee en tu navegador y solo se guardan las preguntas elegidas por la función autorizada. **No subas ese archivo a GitHub, Vercel, ImageKit, Google Drive público ni al material del curso: contiene las claves correctas.**
+- Una vez guardado un examen válido en TODOS los módulos, pulsa Activar evaluaciones y bloqueo por módulo. Esto aplica también a los alumnos que se inscribieron antes. Sus marcas de lecciones se conservan, pero el acceso a módulos posteriores queda sujeto a la aprobación de los anteriores.
+- Al activar se congela la estructura: ya no se pueden crear o eliminar lecciones, editar su módulo ni reordenarlas. Puedes actualizar contenido, título, video, PDF, duración y preguntas. Las notas previas se conservan al cambiar preguntas. Si necesitas cambiar la estructura pedagógica, crea una nueva edición del curso; no elimines el plan o los documentos de evaluación desde Firebase.
+- El estudiante debe tener acceso activo, correo verificado y todas las lecciones del módulo marcadas como completadas antes de rendir. Tiene tres intentos, ampliables por el administrador en Ver avance. Calificación entre 0 y 20 con dos decimales; solo se aprueba con el equivalente exacto a 14/20 o más. Cada intento queda registrado y el mejor resultado se conserva. Aprobar desbloquea el módulo siguiente. Aprobar el último completa el curso. No se emite certificado automáticamente.
+- No se comprueba automáticamente el proyecto práctico ni se obliga a ver el video en su totalidad: las evaluaciones son de selección múltiple y el progreso es autodeclarado por el estudiante. Para un certificado formal, aplica una evaluación práctica con evidencias y revisión docente.
+
+### Seguridad y pruebas previas a activar un curso de pago
+
+La función /api/evaluacion verifica el token de Firebase Auth (incluyendo revocación), el rol de administrador para gestionar preguntas, la inscripción activa, el curso publicado, los módulos anteriores, las lecciones completadas y el límite de intentos. Corrige exclusivamente en el servidor, sin enviar claves al alumno ni permitirle escribir sus notas o aprobación. Los resultados se escriben en transacciones y repetir el mismo identificador de envío no consume otro intento. Las reglas bloquean lectura directa de lecciones futuras y escrituras de notas por el cliente. El temario público contiene títulos, no el contenido privado. Los enlaces a YouTube/PDF ya conocidos pueden compartirse fuera de la plataforma: no son DRM. No es un examen supervisado.
+
+Antes de activar un curso con alumnos reales, crea un curso de prueba con dos módulos, al menos una lección por módulo, un examen de 10 preguntas por módulo y una cuenta de estudiante. Valida:
+- Inscripción de estudiante no activa: no puede acceder ni rendir.
+- Estudiante activo: puede ver el primer módulo, no el contenido del segundo.
+- El examen no se habilita hasta marcar todas las lecciones.
+- 6 aciertos = 12/20: no desbloquea. 7 aciertos = 14/20: desbloquea.
+- Agotamiento de 3 intentos, autorización de 3 adicionales desde Inscritos, preservación de historial.
+- Una cuenta de alumno no puede consultar las respuestas correctas ni alterar notas, plan o estados de pago; la lectura directa de la lección bloqueada debe dar permiso denegado.
+- Progreso previo y pagos conservados; alumno suspendido pierde acceso.
+- Usa una cuenta de administrador y otra de alumno para evaluar los permisos reales. Asegúrate de no dejar reglas generales de acceso público que anulen las restricciones.
+- Las pruebas locales incluidas (`npm test`) verifican la lógica y el flujo API contra datos simulados. También se revisó la UI con datos ficticios. No se ha desplegado ni probado el backend contra tu Firebase/Vercel real, y las reglas no se han compilado en el emulador de Firestore. Haz la prueba real antes de habilitar a tus alumnos.
+
+Nuevos documentos: `cetpro_lms_courses/{cid}/evaluation/plan` (estructura protegida), `.../examKeys/{mid}` (preguntas y claves privadas, solo servidor), `cetpro_lms_enrollments/{eid}/evaluation/state` (estado y notas), `.../attempts/{id}` (historial) y `.../activity/last` (última lección abierta). No se crea otra base de datos.

@@ -94,3 +94,42 @@
 .google-auth:focus-visible{outline:3px solid #67c7b6;outline-offset:3px}
 .auth-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.83rem;margin:19px 0 4px}
 .auth-divider::before,.auth-divider::after{content:"";height:1px;background:var(--line);flex:1}
+
+/* Evaluaciones y seguimiento académico */
+#learnExamCount{display:block;margin-top:7px;font-weight:700;color:var(--green)}
+.exam-menu{display:block;width:100%;text-align:left;border:1px solid #c0d8d4;background:#edf8f5;border-radius:10px;padding:12px;margin:8px 0 16px;font:inherit;font-weight:700;color:var(--green);cursor:pointer}
+.exam-menu.selected{outline:2px solid var(--green)}
+.exam-menu:disabled,.locked-lesson:disabled{opacity:.72;cursor:not-allowed;background:#f0f3f5;color:#687984}
+.exam-question{border:1px solid var(--line);border-radius:12px;margin:16px 0;padding:14px;min-width:0}
+.exam-question legend{max-width:100%;font-size:1rem;font-weight:700;padding:0 5px;overflow-wrap:anywhere}
+.exam-option{display:flex;align-items:flex-start;gap:11px;border:1px solid var(--line);padding:12px;border-radius:9px;margin:8px 0;cursor:pointer;line-height:1.5}
+.exam-option:has(input:checked){background:#e6f6ef;border-color:#0c836f}
+.exam-option input[type=radio]{width:19px;height:19px;margin:2px 0 0;accent-color:var(--green);flex-shrink:0}
+.exam-option span{overflow-wrap:anywhere;min-width:0}
+.exam-admin-question .two-fields{align-items:center}
+.exam-admin-question .remove-question{justify-self:end}
+.grade-result{font-size:3rem;font-weight:800;letter-spacing:-.06em;display:inline-block;border-radius:16px;padding:16px 25px;margin:15px 0}
+.grade-result.passed{background:#e3f7e9;color:#166b42}
+.grade-result.failed{background:#fff0de;color:#974b12}
+.progress-dialog{max-width:min(760px,calc(100vw - 24px))}
+.progress-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 12px}
+.progress-stat{background:#edf6f3;border:1px solid #d6e9e2;border-radius:12px;padding:13px;display:grid;gap:5px}
+.progress-stat strong{color:var(--green);font-size:1.55rem;line-height:1.15}
+.progress-stat small{font-size:.78rem;color:var(--muted);line-height:1.4}
+#studentProgressBody>progress{width:100%;height:12px;accent-color:var(--green);margin-bottom:12px}
+#studentProgressBody h3{margin:22px 0 10px}
+.progress-module{border:1px solid var(--line);border-radius:11px;margin:9px 0;overflow:hidden}
+.progress-module summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;background:#f0f5f6;padding:13px}
+.progress-module summary:before{content:"▸";color:var(--green)}
+.progress-module[open] summary:before{content:"▾"}
+.progress-module summary strong{flex:1}
+.progress-lesson{border-top:1px solid var(--line);padding:12px 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.progress-lesson small{color:var(--muted);font-size:.78rem;text-align:right}
+.exam-progress-line{display:grid;gap:6px;padding:12px;color:var(--green);font-size:.86rem}
+.progress-module>.btn{margin:0 10px 10px}
+@media(max-width:650px){
+ .exam-question{padding:10px}.exam-option{min-height:48px}
+ .progress-stats{gap:7px}.progress-stat{padding:10px 7px}.progress-stat strong{font-size:1.3rem}
+ .progress-lesson{grid-template-columns:auto minmax(0,1fr)}.progress-lesson small{grid-column:2;text-align:left}
+ .exam-admin-question .remove-question{justify-self:stretch}.exam-menu{min-height:46px}
+}

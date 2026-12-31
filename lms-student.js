@@ -1,9 +1,9 @@
 'use strict';
 (async()=>{
- const L=window.CETPROLMS, {$,el,error,records}=L,D=window.CETPROData;
+ const L=window.CETPROLMS, {$,el,error,records}=L,D=window.CETPROData,E=window.CETPROEval;
  let f,user=null,courses=[],enrollments=new Map(),mode='all',category='Todas',selected=null,current=null,lessons=[],done=new Set(),lessonIndex=0,authMode='login',busy=false,epoch=0,learningEpoch=0,ready=false,catalogReady=false,authReady=false,catalogError='',detailEpoch=0,wallets=null,chosenMethod='';
  const isCoursePage=location.pathname.endsWith('/curso.html'),routeId=isCoursePage?new URLSearchParams(location.search).get('id'):'';
- let lastPublicCourse=null,outlineEpoch=0,enrollmentLoading=false;
+ let lastPublicCourse=null,outlineEpoch=0,enrollmentLoading=false,examPlan=null,examState=E.emptyState(),lessonLoadEpoch=0,examView=null;
  L.brand();if(isCoursePage)setView('detail');renderCatalog();
  const sessionName=()=>user?.displayName||user?.email||'';
  const authButtons=()=>{for(const id of ['account','registerAccount','heroRegister'])$(id).disabled=!ready||!authReady};
@@ -225,36 +225,110 @@
   }catch(e){$('detailStatus').textContent=e?.code==='permission-denied'?'No se pudo generar o actualizar la orden. Comprueba que las reglas estén actualizadas, que el precio y medio de pago sigan vigentes y vuelve a abrir el curso.':error(e)}
   finally{busy=false;if(!leaveDisabled)$('enroll').disabled=['pending','revoked'].includes(enrollments.get(c.id)?.status)||(!row&&L.priceAt(c).cents>0&&!chosenMethod&&!wallets)}
  };
- async function openLearning(c){
+ async function openLearning(c,preferred=null,summary=null){
   if(!user||enrollments.get(c.id)?.status!=='active'){showDetail(c);return}
-  const ticket=++learningEpoch,uid=user.uid;current=c;lessons=[];done=new Set();lessonIndex=0;setView('learning');$('learningShell').hidden=true;$('videoFrame').replaceChildren();L.showStatus('learningStatus','Cargando las lecciones…');window.scrollTo({top:0,behavior:'smooth'});
+  const ticket=++learningEpoch,uid=user.uid,eid=L.enrollmentId(uid,c.id);current=c;lessons=[];done=new Set();lessonIndex=0;examPlan=null;examState=E.emptyState();examView=null;setView('learning');$('learningShell').hidden=true;$('videoFrame').replaceChildren();$('examPanel').hidden=true;L.showStatus('learningStatus','Cargando las lecciones…');window.scrollTo({top:0,behavior:'smooth'});
   try{
-   const [lessonRecords,progressRecords]=await Promise.all([f.getDocsFromServer(f.collection(f.db,L.COURSES,c.id,'lessons')),f.getDocsFromServer(f.collection(f.db,L.ENROLLMENTS,L.enrollmentId(uid,c.id),'progress'))]);
+   const [planSnap,progressRecords]=await Promise.all([f.getDocFromServer(E.planRef(f,c.id)),f.getDocsFromServer(f.collection(f.db,L.ENROLLMENTS,eid,'progress'))]);
    if(ticket!==learningEpoch||user?.uid!==uid)return;
-   lessons=L.orderLessons(records(lessonRecords));done=new Set(records(progressRecords).map(x=>x.id));lessonIndex=Math.max(0,lessons.findIndex(l=>!done.has(l.id)));
-   $('learnTitle').textContent=c.title;$('learnCategory').textContent=c.category;$('learnDescription').textContent=c.description;$('learningShell').hidden=false;L.showStatus('learningStatus','');drawLessons();drawLesson();
-  }catch(e){if(ticket===learningEpoch)L.showStatus('learningStatus',error(e),true)}
+   const plan=E.data(planSnap);let data,state=E.emptyState();
+   if(plan?.active){
+    const [outline,stateSnap]=await Promise.all([f.getDocsFromServer(f.collection(f.db,L.COURSES,c.id,'syllabus')),f.getDocFromServer(E.stateRef(f,eid))]);
+    const by=new Map(records(outline).map(l=>[l.id,l]));state=E.data(stateSnap)||E.emptyState();
+    data=plan.modules.flatMap(m=>m.lessons.map(id=>{const l=by.get(id);if(!l)throw new Error('El temario de este curso requiere una actualización administrativa.');return {...l,mid:m.id}}));
+   }else data=L.orderLessons(records(await f.getDocsFromServer(f.collection(f.db,L.COURSES,c.id,'lessons'))));
+   if(ticket!==learningEpoch||user?.uid!==uid)return;
+   examPlan=plan?.active?plan:null;examState=state;lessons=data;done=new Set(records(progressRecords).map(x=>x.id));
+   const requested=lessons.findIndex(l=>l.id===preferred&&canOpen(l));const next=lessons.findIndex(l=>canOpen(l)&&!done.has(l.id));
+   lessonIndex=requested>=0?requested:next>=0?next:Math.max(0,lessons.findIndex(canOpen));
+   $('learnTitle').textContent=c.title;$('learnCategory').textContent=c.category;$('learnDescription').textContent=c.description;$('learningShell').hidden=false;L.showStatus('learningStatus','');drawLessons();
+   if(summary){showExamResult(summary);return}
+   if(examPlan&&examPlan.modules.every(m=>examState.passed.includes(m.id))){showCourseFinished();return}
+   await drawLesson();
+  }catch(e){if(ticket===learningEpoch)L.showStatus('learningStatus',e?.code==='permission-denied'?'No se pudo leer el avance de este curso. Verifica que estén publicadas las reglas de la versión 1.6 y que tu inscripción esté activa.':error(e),true)}
+ }
+ function canOpen(l){return !!l&&(!examPlan||E.unlocked(examPlan,examState,l.mid))}
+ function canExam(m){return E.unlocked(examPlan,examState,m.id)&&!examState.passed.includes(m.id)&&m.lessons.every(id=>done.has(id))&&E.remaining(examState.results[m.id])>0}
+ function examLabel(m){
+  const r=examState.results[m.id];if(examState.passed.includes(m.id))return 'Examen aprobado · '+E.score(r?.bestScore);
+  if(!E.unlocked(examPlan,examState,m.id))return 'Examen bloqueado';
+  if(!m.lessons.every(id=>done.has(id)))return 'Examen · completa las lecciones';
+  if(E.remaining(r)===0)return 'Examen · sin intentos disponibles';
+  return (r?.attempts?'Reintentar examen':'Rendir examen')+' · '+E.remaining(r)+' intento(s)';
  }
  function drawLessons(){
   const completed=lessons.filter(l=>done.has(l.id)).length,pct=lessons.length?Math.round(completed/lessons.length*100):0;
   $('learnPercent').textContent=pct+'%';$('learnProgress').value=pct;$('learnCount').textContent=completed+' de '+lessons.length+' lecciones completadas';
+  $('learnExamCount').hidden=!examPlan;if(examPlan)$('learnExamCount').textContent=examPlan.modules.filter(m=>examState.passed.includes(m.id)).length+' de '+examPlan.modules.length+' módulos aprobados';
   const list=$('lessonList');list.replaceChildren();let group=null;
-  for(const [i,l] of lessons.entries()){if(l.module!==group){group=l.module;list.append(el('div','lesson-group',group||'Lecciones'))}const b=el('button','lesson-item'+(i===lessonIndex?' active':''));b.setAttribute('aria-current',i===lessonIndex?'step':'false');b.append(el('span','completion'+(done.has(l.id)?' done':''),done.has(l.id)?'✓':String(i+1)),el('span','',l.title));b.onclick=()=>{lessonIndex=i;drawLessons();drawLesson()};list.append(b)}
+  for(const [i,l] of lessons.entries()){
+   if(l.module!==group){group=l.module;list.append(el('div','lesson-group',group||'Lecciones'))}
+   const allowed=canOpen(l),b=el('button','lesson-item'+(i===lessonIndex&&!examView?' active':'')+(!allowed?' locked-lesson':''));b.setAttribute('aria-current',i===lessonIndex&&!examView?'step':'false');b.disabled=!allowed||busy;
+   b.append(el('span','completion'+(done.has(l.id)&&allowed?' done':''),!allowed?'🔒':done.has(l.id)?'✓':String(i+1)),el('span','',l.title));b.onclick=()=>selectLesson(i);list.append(b);
+   if(examPlan&&lessons[i+1]?.mid!==l.mid){const m=examPlan.modules.find(x=>x.id===l.mid),exam=el('button','exam-menu'+(examView===m.id?' selected':''),examLabel(m));exam.disabled=!canExam(m)||busy;exam.onclick=()=>startExam(m);list.append(exam)}
+  }
   if(!lessons.length)list.append(el('p','empty','Aún no se han agregado lecciones.'));
  }
- function drawLesson(){
-  const l=lessons[lessonIndex];$('lessonEmpty').hidden=!!l;$('lessonContent').hidden=!l;$('videoFrame').replaceChildren();if(!l)return;
-  $('lessonModule').textContent=l.module||'Lección';$('lessonTitle').textContent=l.title;$('lessonBody').textContent=l.body||'';const v=L.youtube(l.videoUrl);
-  if(v){const frame=el('iframe');frame.title='Video: '+l.title;frame.src='https://www.youtube-nocookie.com/embed/'+v;frame.allow='accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';$('videoFrame').append(frame)}
-  const m=L.url(l.materialUrl);$('materialLink').hidden=!m;if(m)$('materialLink').href=m;else $('materialLink').removeAttribute('href');
-  $('prevLesson').disabled=lessonIndex===0;$('nextLesson').disabled=lessonIndex===lessons.length-1;$('completeLesson').disabled=busy;$('completeLesson').textContent=done.has(l.id)?'Desmarcar completada':'Marcar como completada';
+ function selectLesson(i){if(busy||!canOpen(lessons[i]))return;if(examView&&$('examPanel').querySelector('form')&&!confirm('¿Salir del examen sin enviarlo? Tus respuestas no se guardarán.'))return;lessonIndex=i;examView=null;drawLessons();drawLesson()}
+ function navButtons(){
+  const l=lessons[lessonIndex],passed=!!examPlan&&examState.passed.includes(l?.mid);
+  $('prevLesson').disabled=busy||lessonIndex<=0||!canOpen(lessons[lessonIndex-1]);$('nextLesson').disabled=busy||!canOpen(lessons[lessonIndex+1]);
+  $('completeLesson').disabled=busy||!l||(passed&&done.has(l.id));$('completeLesson').textContent=done.has(l?.id)?(passed?'Completada · módulo aprobado':'Desmarcar completada'):'Marcar como completada';
  }
- $('prevLesson').onclick=()=>{if(lessonIndex>0){lessonIndex--;drawLessons();drawLesson()}};
- $('nextLesson').onclick=()=>{if(lessonIndex<lessons.length-1){lessonIndex++;drawLessons();drawLesson()}};
+ async function drawLesson(){
+  const l=lessons[lessonIndex],u=user,c=current,view=++lessonLoadEpoch,ticket=learningEpoch;
+  $('examPanel').hidden=true;$('examPanel').replaceChildren();$('lessonEmpty').hidden=false;$('lessonEmpty').textContent=l?'Cargando lección…':'Selecciona una lección para empezar.';$('lessonContent').hidden=true;$('videoFrame').replaceChildren();if(!l||!canOpen(l)||!u||!c)return;
+  try{
+   let lesson=l;
+   if(examPlan){const snap=await f.getDocFromServer(L.lessonRef(f,c.id,l.id));if(!snap.exists())throw new Error('La lección no está disponible.');lesson=snap.data()}
+   if(ticket!==learningEpoch||view!==lessonLoadEpoch||user?.uid!==u.uid||examView)return;
+   $('lessonEmpty').hidden=true;$('lessonContent').hidden=false;
+   $('lessonModule').textContent=l.module||'Lección';$('lessonTitle').textContent=lesson.title;$('lessonBody').textContent=lesson.body||'';const v=L.youtube(lesson.videoUrl);
+   if(v){const frame=el('iframe');frame.title='Video: '+lesson.title;frame.src='https://www.youtube-nocookie.com/embed/'+v;frame.allow='accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';$('videoFrame').append(frame)}
+   const m=L.url(lesson.materialUrl);$('materialLink').hidden=!m;if(m)$('materialLink').href=m;else $('materialLink').removeAttribute('href');
+   navButtons();
+   f.setDoc(E.activityRef(f,L.enrollmentId(u.uid,c.id)),{lessonId:l.id,lastSeenAt:f.serverTimestamp()}).catch(()=>{if(ticket===learningEpoch&&view===lessonLoadEpoch)L.notify('No se pudo registrar la última lección visitada.')});
+  }catch(e){if(ticket===learningEpoch&&view===lessonLoadEpoch)$('lessonEmpty').textContent=error(e)}
+ }
+ $('prevLesson').onclick=()=>selectLesson(lessonIndex-1);$('nextLesson').onclick=()=>selectLesson(lessonIndex+1);
  $('completeLesson').onclick=async()=>{
-  if(busy||!user||!current||!lessons[lessonIndex])return;const uid=user.uid,c=current.id,id=lessons[lessonIndex].id,ticket=learningEpoch;busy=true;$('completeLesson').disabled=true;
-  try{const ref=L.progressRef(f,uid,c,id);if(done.has(id)){await f.deleteDoc(ref);if(ticket===learningEpoch)done.delete(id)}else{await f.setDoc(ref,{completedAt:f.serverTimestamp()});if(ticket===learningEpoch)done.add(id)}if(ticket===learningEpoch)drawLessons()}catch(e){L.notify(error(e))}finally{busy=false;if(ticket===learningEpoch){$('completeLesson').disabled=false;$('completeLesson').textContent=done.has(lessons[lessonIndex]?.id)?'Desmarcar completada':'Marcar como completada'}}
+  if(busy||!user||!current||examView||!canOpen(lessons[lessonIndex]))return;const uid=user.uid,c=current.id,l=lessons[lessonIndex],id=l.id,ticket=learningEpoch;busy=true;navButtons();drawLessons();
+  try{const ref=L.progressRef(f,uid,c,id);if(done.has(id)){if(examPlan&&examState.passed.includes(l.mid))return;await f.deleteDoc(ref);if(ticket===learningEpoch)done.delete(id)}else{await f.setDoc(ref,{completedAt:f.serverTimestamp()});if(ticket===learningEpoch)done.add(id)}}
+  catch(e){L.notify(error(e))}finally{busy=false;if(ticket===learningEpoch){drawLessons();navButtons();if(examPlan&&canExam(examPlan.modules.find(m=>m.id===l.mid)))L.notify('Ya puedes rendir el examen del módulo.')}}
  };
+ function showExamPanel(mid){
+  ++lessonLoadEpoch;examView=mid;lessonIndex=-1;$('lessonContent').hidden=true;$('lessonEmpty').hidden=true;$('videoFrame').replaceChildren();const panel=$('examPanel');panel.hidden=false;panel.replaceChildren();drawLessons();return panel
+ }
+ function showCourseFinished(){const p=showExamPanel('finished');p.append(el('div','eyebrow','CURSO COMPLETADO'),el('h2','','¡Todos los módulos aprobados!'),el('p','subtle','Has aprobado las evaluaciones del curso. Puedes repasar las lecciones desde el menú.'))}
+ async function startExam(m){
+  if(busy||!user||!current||!canExam(m))return;if(examView&&$('examPanel').querySelector('form')&&!confirm('¿Cambiar de examen sin enviar las respuestas?'))return;
+  const u=user,c=current,ticket=learningEpoch,p=showExamPanel(m.id);p.append(el('p','notice','Cargando evaluación…'));busy=true;drawLessons();
+  try{
+   const d=await E.call(u,'take',{cid:c.id,mid:m.id});if(ticket!==learningEpoch||examView!==m.id)return;
+   p.replaceChildren(el('div','eyebrow','EVALUACIÓN DEL MÓDULO'),el('h2','',m.name),el('p','subtle',d.questions.length+' preguntas · Nota mínima 14/20 · '+d.remaining+' intento(s) disponible(s)'));
+   const form=el('form','exam-form');
+   d.questions.forEach((q,i)=>{
+    const group=el('fieldset','exam-question'),legend=el('legend','',(i+1)+'. '+q.prompt);group.append(legend);
+    q.options.forEach((option,j)=>{const label=el('label','exam-option'),input=el('input');input.type='radio';input.name='q'+i;input.value=String(j);input.required=true;label.append(input,el('span','',option));group.append(label)});form.append(group)
+   });
+   const status=el('p','error'),submit=el('button','btn primary full','Enviar examen');status.setAttribute('role','alert');submit.type='submit';form.append(status,submit);p.append(form);
+   form.onsubmit=async e=>{
+    e.preventDefault();if(busy||ticket!==learningEpoch||examView!==m.id||!form.reportValidity())return;
+    const fd=new FormData(form),answers=d.questions.map((_,i)=>Number(fd.get('q'+i)));if(!confirm('¿Enviar la evaluación? Se registrará este intento.'))return;busy=true;submit.disabled=true;form.querySelectorAll('input').forEach(i=>i.disabled=true);drawLessons();status.textContent='Calificando…';
+    try{const result=await E.call(u,'submit',{cid:c.id,mid:m.id,attemptId:d.attemptId,revision:d.revision,answers});if(ticket!==learningEpoch)return;busy=false;await openLearning(c,null,{...result,mid:m.id})}
+    catch(e){if(ticket===learningEpoch){status.textContent=error(e);submit.disabled=false;form.querySelectorAll('input').forEach(i=>i.disabled=false)}}
+    finally{busy=false;if(ticket===learningEpoch)drawLessons()}
+   };
+  }catch(e){if(ticket===learningEpoch){p.replaceChildren(el('p','notice warning',error(e)));const retry=el('button','btn secondary','Volver a intentar');retry.onclick=()=>startExam(m);p.append(retry)}}
+  finally{busy=false;if(ticket===learningEpoch)drawLessons()}
+ }
+ function showExamResult(result){
+  const m=examPlan?.modules.find(x=>x.id===result.mid);if(!m)return;const p=showExamPanel(m.id);
+  p.append(el('div','eyebrow','RESULTADO DE EVALUACIÓN'),el('h2','',m.name),el('div','grade-result '+(result.passed?'passed':'failed'),E.score(result.score)),el('h3','',result.passed?'Módulo aprobado':'Aún no alcanzas la nota mínima'),el('p','subtle',result.correct+' de '+result.total+' respuestas correctas · Nota mínima 14/20.'));
+  if(result.passed){const next=examPlan.modules[examPlan.modules.findIndex(x=>x.id===m.id)+1];if(next){p.append(el('p','','Se desbloqueó '+next.name+'.'));const b=el('button','btn primary','Continuar al siguiente módulo');b.onclick=()=>selectLesson(lessons.findIndex(l=>l.mid===next.id));p.append(b)}else{p.append(el('p','','Completaste los módulos y sus evaluaciones.'))}}
+  else if(result.remaining>0){p.append(el('p','','Repasa el contenido. Te quedan '+result.remaining+' intento(s).'));const b=el('button','btn primary','Volver a rendir');b.onclick=()=>startExam(m);p.append(b)}
+  else p.append(el('p','notice warning','Agotaste los intentos. Comunícate con la administración del CETPRO para solicitar otra oportunidad.'));
+ }
  try{
   f=await D.firebase();await D.ensureAdminIsolation();ready=true;f.auth.languageCode='es';
   f.onAuthStateChanged(f.auth,async u=>{const changed=user?.uid!==u?.uid;user=u;authReady=true;syncSession();handleRegisterHash();if(changed&&current)catalogView();if(!isCoursePage&&u&&location.hash==='#mis-cursos'){mode='mine';history.replaceState(null,'',location.pathname+location.search)}await loadEnrollments();if(selected&&$('courseDialog').open)showDetail(selected);});

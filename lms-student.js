@@ -103,7 +103,7 @@
   const register=authMode==='register',reset=authMode==='reset';$('authTitle').textContent=register?'Crea tu cuenta gratis':reset?'Recuperar contraseña':'Iniciar sesión';
   $('authIntro').textContent=register?'Abierta a estudiantes del CETPRO y a cualquier persona interesada en aprender.':reset?'Te enviaremos un enlace de recuperación.':'Accede a tus cursos y guarda tu progreso.';
   $('nameLabel').hidden=!register;$('displayName').required=register;$('confirmLabel').hidden=!register;$('confirmPassword').required=register;$('confirmPassword').value='';$('registerInfo').hidden=!register;$('passwordLabel').hidden=reset;$('password').required=!reset;$('password').autocomplete=register?'new-password':'current-password';$('authSubmit').textContent=register?'Crear mi cuenta':reset?'Enviar enlace':'Ingresar';
-  $('toggleAuth').textContent=authMode==='login'?'Crear una cuenta gratis':'Ya tengo una cuenta · Iniciar sesión';$('forgot').hidden=reset;$('authError').textContent='';
+  $('googleOption').hidden=reset;$('toggleAuth').textContent=authMode==='login'?'Crear una cuenta gratis':'Ya tengo una cuenta · Iniciar sesión';$('forgot').hidden=reset;$('authError').textContent='';
  }
  $('toggleAuth').onclick=()=>showAuth(authMode==='login'?'register':'login');
  $('forgot').onclick=()=>showAuth('reset');
@@ -112,8 +112,34 @@
  $('authDialog').addEventListener('close',()=>{if(location.hash.toLowerCase()==='#registro')history.replaceState(null,'',location.pathname+location.search);$('password').value='';$('confirmPassword').value=''});
  $('closeCourse').onclick=()=>$('courseDialog').close();
  $('account').onclick=async()=>{if(!ready||!authReady||busy)return;if(user){try{await f.signOut(f.auth);L.notify('Sesión cerrada.')}catch(e){L.notify(error(e))}}else showAuth()};
+ const authControls=['authSubmit','toggleAuth','forgot','closeAuth','googleAuth'];
+ function setAuthBusy(value){busy=value;authControls.forEach(id=>$(id).disabled=value);$('googleAuth').textContent='Continuar con Google'}
+ const googleErrors={
+  'auth/popup-closed-by-user':'Se cerró la ventana de Google. Puedes volver a intentarlo.',
+  'auth/cancelled-popup-request':'Se canceló la solicitud. Inténtalo de nuevo.',
+  'auth/popup-blocked':'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes o usa correo y contraseña.',
+  'auth/unauthorized-domain':'Este dominio no está autorizado en Firebase. Comunícate con la administración del CETPRO.',
+  'auth/operation-not-allowed':'El acceso con Google no está habilitado. Usa correo y contraseña o consulta con la administración.',
+  'auth/operation-not-supported-in-this-environment':'Abre el aula en tu navegador habitual o ingresa con correo y contraseña.',
+  'auth/account-exists-with-different-credential':'Este correo ya tiene una cuenta con otro método de acceso. Ingresa con tu método habitual o recupera tu contraseña.',
+  'auth/network-request-failed':'No se pudo conectar con Google. Revisa tu conexión y vuelve a intentarlo.',
+  'auth/web-storage-unsupported':'El navegador no permite guardar la sesión. Abre el aula en el navegador habitual o usa correo y contraseña.'
+ };
+ $('googleAuth').onclick=async()=>{
+  if(busy||!ready||!authReady||user||authMode==='reset')return;
+  setAuthBusy(true);$('authError').textContent='';
+  try{
+   const provider=new f.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+   const result=await f.signInWithPopup(f.auth,provider);
+   user=result.user;syncSession();
+   $('authDialog').close();
+   if(selected&&$('courseDialog').open)showDetail(selected);
+   L.notify('Sesión iniciada con Google.');
+  }catch(e){$('authError').textContent=googleErrors[e?.code]||'No se pudo iniciar sesión con Google. Inténtalo nuevamente o usa correo y contraseña.'}
+  finally{setAuthBusy(false)}
+ };
  $('authForm').onsubmit=async e=>{
-  e.preventDefault();if(busy||!ready||!authReady||user)return;busy=true;const authControls=['authSubmit','toggleAuth','forgot','closeAuth'];authControls.forEach(id=>$(id).disabled=true);$('authError').textContent='';
+  e.preventDefault();if(busy||!ready||!authReady||user)return;setAuthBusy(true);$('authError').textContent='';
   const email=$('email').value.trim(),pwd=$('password').value;
   try{
    if(authMode==='reset'){await f.sendPasswordResetEmail(f.auth,email);$('authError').textContent='Si existe una cuenta con este correo, recibirás un enlace de recuperación.';return}
@@ -126,7 +152,7 @@
    }else await f.signInWithEmailAndPassword(f.auth,email,pwd);
    $('authDialog').close();$('password').value='';
    if(selected&&$('courseDialog').open)showDetail(selected);
-  }catch(e){$('authError').textContent=error(e)}finally{busy=false;authControls.forEach(id=>$(id).disabled=false)}
+  }catch(e){$('authError').textContent=error(e)}finally{setAuthBusy(false)}
  };
  function showDetail(c){
   selected=c;const ticket=++detailEpoch;wallets=null;chosenMethod='';const row=enrollments.get(c.id),p=L.priceAt(c),b=$('enroll');

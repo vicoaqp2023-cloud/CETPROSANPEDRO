@@ -87,3 +87,10 @@
  .profile-facts strong{font-size:.92rem}
  .footer{gap:8px;padding-top:12px;padding-bottom:20px}
 }
+
+/* Acceso con Google y registro tradicional. */
+.google-auth{background:#fff;color:var(--navy);border:1px solid #aebdc5;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px}
+.google-auth:hover:not(:disabled){background:#f1f7f6;border-color:var(--green)}
+.google-auth:focus-visible{outline:3px solid #67c7b6;outline-offset:3px}
+.auth-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.83rem;margin:19px 0 4px}
+.auth-divider::before,.auth-divider::after{content:"";height:1px;background:var(--line);flex:1}
